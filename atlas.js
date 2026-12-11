@@ -30,6 +30,7 @@
   let branch=null, aimed=null, goal=0, depth=0, focusFrame=-1, frames=[];
   let panX=0,panY=0,nextPanX=0,nextPanY=0,mapZoom=1,nextZoom=1,aimX=0,aimY=0,lookX=0,lookY=0,routeX=0,routeY=0;
   let dragging=null,touch=null,pinch=null,skipClick=0,raf=0,last=0;
+  const iosTouch=/iP(?:hone|ad|od)/.test(navigator.userAgent)||/iP(?:hone|ad|od)/.test(navigator.platform)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>0);
   let sceneW=1,sceneH=1,scaleFactor=1;
   let lastFrameLabel='', inspected=null, renderedInspect=null;
 
@@ -68,14 +69,14 @@
     stars.setTransform(scaleFactor,0,0,scaleFactor,0,0);
     stars.clearRect(0,0,sceneW,sceneH);
     for(const star of cloud){
-      const k=1+travel*(.075+star.l*.17);
+      const k=1+travel*(.095+star.l*.22);
       const x=cx+(star.x*sceneW-cx)*k+ox*(.2+star.l);
       const y=cy+(star.y*sceneH-cy)*k+oy*(.2+star.l);
       if(x<-2||x>sceneW+2||y<-2||y>sceneH+2)continue;
       const brightness=.20+star.l*.52;
       stars.strokeStyle=stars.fillStyle=star.l>.88?'rgba(181,221,255,'+brightness+')':'rgba(220,192,255,'+brightness+')';
-      if(travel>1.5&&star.l>.72){
-        const r=1+travel*1.35*star.s;
+      if(travel>.65&&star.l>.67){
+        const r=1+travel*1.9*star.s;
         stars.beginPath();
         stars.moveTo(x,y);
         stars.lineTo(x-r*(x-cx)/Math.max(cx,1),y-r*(y-cy)/Math.max(cy,1));
@@ -118,7 +119,7 @@
   }
   function drawScene(){
     if(!atlas)return;
-    const change=smooth(depth/1.65);
+    const change=smooth(depth/2.45);
     const follow=(1-change)*.12;
     const scale=mapZoom*(1+change*.53);
     atlas.style.setProperty('--d',unitless(depth));
@@ -129,6 +130,9 @@
     atlas.style.setProperty('--map-scale',unitless(reduced.matches?mapZoom:scale));
     atlas.style.setProperty('--map-opacity',unitless(reduced.matches?(branch?0:1):1-change));
     atlas.style.setProperty('--story-opacity',unitless(reduced.matches?(branch?1:0):smooth(depth/.65)));
+    atlas.style.setProperty('--flare-x',px(sceneW*.5+routeX*(1-change)*.58+lookX*.13));
+    atlas.style.setProperty('--flare-y',px(sceneH*.49+routeY*(1-change)*.58+lookY*.13));
+    atlas.style.setProperty('--flare',unitless(.20+.75*smooth(depth/1.82)*(1-smooth((depth-4.9)/4))));
     atlas.style.setProperty('--rleft',px(sceneW*.5+routeX*(1-change)*.45));
     atlas.style.setProperty('--rtop',px(sceneH*.49+routeY*(1-change)*.45));
     for(let i=0;i<rings.length;i++){
@@ -148,9 +152,13 @@
         frame.style.setProperty('--fy',px((1-approach)*sceneH*.029));
         frame.style.setProperty('--fz',px(clamp((travel-1.6)*119,-890,875)));
         frame.style.setProperty('--fr',((1-approach)*sign*4+travel*.32).toFixed(2)+'deg');
-        const alpha=(.24+.76*smooth((travel+4)/4.2))*(1-smooth((travel-2.37)/1.65));
-        frame.style.setProperty('--frame-opacity',unitless(focus?Math.max(alpha,.94):alpha));
-        frame.style.setProperty('--stack',focus?5:i+1);
+        const arrival=smooth((travel+1.6)/1.98);
+        const departure=i===2?1:1-smooth((travel-2.45)/1.3);
+        const alpha=(.13+.87*arrival)*departure;
+        const readable=smooth((travel+.32)/.72)*(i===2?1:1-smooth((travel-2.20)/1.12));
+        frame.style.setProperty('--frame-opacity',unitless(reduced.matches?(focus?1:0):alpha));
+        frame.style.setProperty('--text-alpha',unitless(reduced.matches?(focus?1:0):readable));
+        frame.style.setProperty('--stack',9-i);
         frame.classList.toggle('is-current',focus);
         if(focusFrame!==index){frame.inert=!focus;frame.setAttribute('aria-hidden',String(!focus));}
       });
@@ -172,10 +180,11 @@
     raf=0;
     const dt=last?Math.min(34,Math.max(1,now-last)):16;
     last=now;
-    const f=reduced.matches?1:1-Math.exp(-dt/126);
+    const f=reduced.matches?1:1-Math.exp(-dt/295);
     const p=reduced.matches?1:1-Math.exp(-dt/(dragging?48:111));
     const look=reduced.matches?1:1-Math.exp(-dt/160);
-    depth=ease(depth,goal,f);panX=ease(panX,nextPanX,p);panY=ease(panY,nextPanY,p);mapZoom=ease(mapZoom,nextZoom,reduced.matches?1:1-Math.exp(-dt/(pinch?47:115)));
+    const planned=(goal-depth)*f;
+    depth+=reduced.matches?planned:clamp(planned,-dt*.0041,dt*.0041);panX=ease(panX,nextPanX,p);panY=ease(panY,nextPanY,p);mapZoom=ease(mapZoom,nextZoom,reduced.matches?1:1-Math.exp(-dt/(pinch?47:115)));
     lookX=ease(lookX,aimX,look);lookY=ease(lookY,aimY,look);
     const more=Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>.009||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
     if(!more){depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
@@ -225,6 +234,7 @@
   }
   if(atlas&&stage&&nodes.length){
     atlas.hidden=false;
+    atlas.classList.toggle('ios-direct',iosTouch);
     document.querySelectorAll('[data-atlas-jump]').forEach(a=>a.setAttribute('href','#atlas'));
     for(const node of nodes){
       node.addEventListener('focus',()=>aim(node.dataset.branch));
@@ -279,29 +289,35 @@
     stage.addEventListener('pointerleave',ev=>{
       if(!branch&&!dragging?.moved){aim(null);aimX=aimY=0;queue();release(ev);}
     });
-    function gesture(e){
-      const a=e.touches[0], b=e.touches[1], r=stage.getBoundingClientRect();
-      return {x:(a.clientX+b.clientX)/2-r.left-r.width*.5,y:(a.clientY+b.clientY)/2-r.top-r.height*.49,span:Math.max(14,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+    // WebKit can dispatch GestureEvent in addition to TouchEvent. One owner
+    // controls this map for the whole gesture; the document outside stays native.
+    let nativeGesture=false, lastPinchMove=-Infinity, single=null, lastInside=-Infinity;
+    function ownsPoint(x,y){
+      if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+      const r=atlas.getBoundingClientRect();
+      return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
     }
-    function startPinch(e){
-      if(e.touches.length!==2)return;
-      if(e.cancelable)e.preventDefault();
-      touch=null;skipClick=performance.now()+350;
-      const g=gesture(e);
-      pinch={span:g.span,zoom:nextZoom,goal,branch,anchorX:(g.x-nextPanX)/nextZoom,anchorY:(g.y-nextPanY)/nextZoom};
+    function touchGeometry(e){
+      const a=e.touches[0], b=e.touches[1];
+      return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,span:Math.max(14,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+    }
+    function local(g){
+      const r=stage.getBoundingClientRect();
+      return {x:g.x-r.left-r.width*.5,y:g.y-r.top-r.height*.49};
+    }
+    function cancel(e){if(e.cancelable)e.preventDefault();}
+    function begin(g){
+      const point=local(g);
+      touch=null;single=null;skipClick=performance.now()+350;
+      pinch={span:g.span,zoom:nextZoom,goal,branch,point,anchorX:(point.x-nextPanX)/nextZoom,anchorY:(point.y-nextPanY)/nextZoom};
       if(!branch){
-        const a=e.touches[0],b=e.touches[1];
-        inspected=findNearest((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,null);
+        inspected=findNearest(g.x,g.y,null);
         aim(inspected);
       }
       aimX=aimY=0;
     }
-    stage.addEventListener('touchstart',startPinch,{passive:false});
-    stage.addEventListener('touchmove',e=>{
-      if(e.touches.length!==2)return;
-      if(!pinch){startPinch(e);return;}
-      if(e.cancelable)e.preventDefault();
-      const g=gesture(e), ratio=g.span/pinch.span;
+    function zoomAt(ratio,point){
+      if(!pinch||!Number.isFinite(ratio)||ratio<=0)return;
       if(pinch.branch){
         if(!branch)return;
         goal=clamp(pinch.goal+Math.log2(ratio)*3.1,0,max);
@@ -309,17 +325,81 @@
       }else if(!branch){
         nextZoom=clamp(pinch.zoom*ratio,1,2.55);
         const bounds=mapBounds(nextZoom);
-        nextPanX=clamp(g.x-pinch.anchorX*nextZoom,-bounds.x,bounds.x);
-        nextPanY=clamp(g.y-pinch.anchorY*nextZoom,-bounds.y,bounds.y);
+        nextPanX=clamp(point.x-pinch.anchorX*nextZoom,-bounds.x,bounds.x);
+        nextPanY=clamp(point.y-pinch.anchorY*nextZoom,-bounds.y,bounds.y);
       }
       queue();
-    },{passive:false});
-    for(const ev of ['touchend','touchcancel'])stage.addEventListener(ev,e=>{
-      if(pinch&&e.touches.length<2){
-        pinch=null;touch=null;skipClick=performance.now()+240;
-        if(!branch&&nextZoom<1.035){nextZoom=1;nextPanX=nextPanY=0;inspected=null;queue();}
+    }
+    function finishPinch(){
+      if(!pinch)return;
+      pinch=null;touch=null;single=null;skipClick=performance.now()+200;
+      if(!branch&&nextZoom<1.035){nextZoom=1;nextPanX=nextPanY=0;inspected=null;queue();}
+    }
+    function startTouch(e){
+      if(e.touches.length===1){
+        const t=e.touches[0];
+        if(!ownsPoint(t.clientX,t.clientY)){single=null;return;}
+        lastInside=performance.now();
+        if(iosTouch)single={id:t.identifier,x:t.clientX,y:t.clientY,lastY:t.clientY,axis:null};
+        return;
       }
-    },{passive:true});
+      if(e.touches.length!==2)return;
+      const a=e.touches[0],b=e.touches[1];
+      if(!pinch&&(!ownsPoint(a.clientX,a.clientY)||!ownsPoint(b.clientX,b.clientY)))return;
+      cancel(e);
+      if(!pinch){lastPinchMove=-Infinity;begin(touchGeometry(e));}
+      else if(nativeGesture){pinch.span=touchGeometry(e).span;}
+    }
+    function moveTouch(e){
+      if(e.touches.length===2){
+        if(!pinch){startTouch(e);return;}
+        cancel(e);
+        const g=touchGeometry(e);
+        lastPinchMove=performance.now();
+        zoomAt(g.span/pinch.span,local(g));
+        return;
+      }
+      if(!iosTouch||e.touches.length!==1||!single||pinch)return;
+      const t=e.touches[0];
+      if(t.identifier!==single.id)return;
+      const dx=t.clientX-single.x,dy=t.clientY-single.y;
+      if(!single.axis&&Math.hypot(dx,dy)>8)single.axis=Math.abs(dx)>Math.abs(dy)*1.12?'x':'y';
+      if(single.axis==='y'){cancel(e);window.scrollBy({top:single.lastY-t.clientY,behavior:'instant'});}
+      single.lastY=t.clientY;
+    }
+    function endTouch(e){
+      if(e.touches.length<2&&!nativeGesture)finishPinch();
+      if(e.touches.length===0)single=null;
+    }
+    document.addEventListener('touchstart',startTouch,{capture:true,passive:false});
+    document.addEventListener('touchmove',moveTouch,{capture:true,passive:false});
+    for(const ev of ['touchend','touchcancel'])document.addEventListener(ev,endTouch,{capture:true,passive:true});
+    function webkitPoint(e){
+      const x=Number.isFinite(e.clientX)?e.clientX:Number.isFinite(e.pageX)?e.pageX-scrollX:NaN;
+      const y=Number.isFinite(e.clientY)?e.clientY:Number.isFinite(e.pageY)?e.pageY-scrollY:NaN;
+      if((x!==0||y!==0)&&ownsPoint(x,y))return {x,y,span:1};
+      const near=e.target instanceof Node&&atlas.contains(e.target);
+      const noPoint=(!Number.isFinite(x)||!Number.isFinite(y)||(x===0&&y===0));
+      if(!near&&!(noPoint&&performance.now()-lastInside<400))return null;
+      const r=stage.getBoundingClientRect();
+      return {x:r.left+r.width*.5,y:r.top+r.height*.49,span:1};
+    }
+    document.addEventListener('gesturestart',e=>{
+      const g=webkitPoint(e);
+      if(!pinch&&!g)return;
+      cancel(e);nativeGesture=true;
+      if(!pinch){lastPinchMove=-Infinity;begin(g);}
+    },{capture:true,passive:false});
+    document.addEventListener('gesturechange',e=>{
+      if(!nativeGesture)return;
+      cancel(e);
+      // GestureEvent is the fallback where WebKit stops sending touch movement.
+      if(pinch&&performance.now()-lastPinchMove>90)zoomAt(e.scale,pinch.point);
+    },{capture:true,passive:false});
+    document.addEventListener('gestureend',e=>{
+      if(!nativeGesture)return;
+      cancel(e);nativeGesture=false;finishPinch();
+    },{capture:true,passive:false});
     inspect?.querySelector('.inspect-enter')?.addEventListener('click',()=>{if(inspected&&performance.now()>skipClick)select(inspected,1.35,true);});
     atlas.addEventListener('wheel',e=>{
       if(e.ctrlKey||e.metaKey)return;
@@ -354,13 +434,35 @@
   }
   const rail=document.querySelector('.rail');
   if(rail){
+    const cards=[...rail.querySelectorAll('.card')];
+    let artFrame=0;
+    function artProximity(){
+      artFrame=0;
+      if(reduced.matches)return;
+      const view=rail.getBoundingClientRect();
+      // Keep focus on the first fully visible card until its replacement moves in.
+      const focusX=view.left+Math.min(view.width*.43,cards[0]?.getBoundingClientRect().width*.65||view.width*.43);
+      for(const card of cards){
+        const r=card.getBoundingClientRect();
+        const d=(r.left+r.width*.5-focusX)/Math.max(r.width,view.width*.59);
+        const focus=1-smooth(Math.abs(d));
+        card.style.setProperty('--rail-focus',unitless(focus));
+        card.style.setProperty('--rail-zoom',unitless(1+focus*.13));
+        card.style.setProperty('--rail-shift',px(clamp(d,-1,1)*-13));
+      }
+    }
+    function queueArt(){if(!artFrame)artFrame=requestAnimationFrame(artProximity);}
+    rail.addEventListener('scroll',queueArt,{passive:true});
+    addEventListener('resize',queueArt,{passive:true});
+    reduced.addEventListener?.('change',queueArt);
+    queueArt();
     let target=0,current=0,frame=0,last=0;
     function scrollFrame(now){
       frame=0;
       const dt=last?clamp(now-last,1,35):16;last=now;
       const diff=target-current;
       if(reduced.matches||Math.abs(diff)<.45){current=target;last=0;}
-      else current+=diff*(1-Math.exp(-dt/92));
+      else current+=clamp(diff*(1-Math.exp(-dt/151)),-dt*1.35,dt*1.35);
       rail.scrollLeft=current;
       if(last)frame=requestAnimationFrame(scrollFrame);
     }
@@ -386,7 +488,7 @@
     addEventListener('resize',stopWheel,{passive:true});
   }
   const depthSection=document.querySelector('.depth');
-  const effects=[...document.querySelectorAll('.split,.rail-tools,.steps li,.closing,.contact-copy,.contact-signal,.depth-content,.method>h2')];
+  const effects=[...document.querySelectorAll('.split,.rail-tools,.steps li,.closing,.contact-copy,.contact-signal,.depth-content,.method>h2,.scroll-trace')];
   effects.forEach(el=>{el.classList.remove('reveal','go');el.classList.add('scroll-fx');});
   let pending=false;
   function paintScroll(){
@@ -399,10 +501,13 @@
     }
     for(const el of effects){
       const r=el.getBoundingClientRect();
-      const entering=smooth((vh-r.top)/(vh*.28));
-      const leaving=smooth(r.bottom/(vh*.22));
-      el.style.setProperty('--scroll-alpha',unitless(.14+Math.min(entering,leaving)*.86));
+      const appliedY=parseFloat(el.style.getPropertyValue('--scroll-y'))||0;
+      const entering=smooth((vh-r.top+appliedY)/(vh*.28));
+      const leaving=smooth((r.bottom-appliedY)/(vh*.22));
+      const visible=Math.min(entering,leaving);
+      el.style.setProperty('--scroll-alpha',unitless(.14+visible*.86));
       el.style.setProperty('--scroll-y',px((1-entering)*27-(1-leaving)*19));
+      el.style.setProperty('--trace',unitless(visible));
     }
   }
   function onScroll(){if(!pending){pending=true;requestAnimationFrame(paintScroll);}}
