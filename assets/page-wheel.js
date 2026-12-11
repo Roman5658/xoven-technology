@@ -1,10 +1,10 @@
 (() => {
   const fine=matchMedia('(hover:hover) and (pointer:fine)');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  let frame=0,last=0,target=0,position=0,lastWritten=0;
+  let frame=0,last=0,target=0,position=0,lastWritten=0,ramp=0;
   function stop(){
     if(frame)cancelAnimationFrame(frame);
-    frame=0;last=0;
+    frame=0;last=0;ramp=0;
   }
   function paint(now){
     frame=0;
@@ -15,9 +15,14 @@
     const amount=target-position;
     if(Math.abs(amount)<.6){
       window.scrollTo({top:target,behavior:'instant'});
-      lastWritten=scrollY;last=0;return;
+      lastWritten=scrollY;last=0;ramp=0;return;
     }
-    position+=amount*(1-Math.exp(-dt/42));
+    // Ease in the first two painted frames, then keep the same wheel distance.
+    // The short ramp softens the first coarse notch without stealing velocity
+    // from a continuing stream of notches.
+    const easeIn=.68+.32*Math.min(1,ramp/32);
+    ramp+=dt;
+    position+=amount*(1-Math.exp(-dt/48))*easeIn;
     window.scrollTo({top:position,behavior:'instant'});
     lastWritten=scrollY;
     frame=requestAnimationFrame(paint);
@@ -42,7 +47,7 @@
     const amount=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
     const bottom=Math.max(0,document.documentElement.scrollHeight-innerHeight);
     const y=scrollY;
-    if(!frame||Math.abs(y-lastWritten)>4){position=y;target=y;lastWritten=y;last=0;}
+    if(!frame||Math.abs(y-lastWritten)>4){position=y;target=y;lastWritten=y;last=0;ramp=0;}
     const next=Math.max(0,Math.min(bottom,target+amount));
     if(!frame&&next===y)return;
     target=next;

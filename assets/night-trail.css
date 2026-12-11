@@ -1,0 +1,78 @@
+/* A single scene: still the atlas's star field, with no background plate. */
+.film-deck[data-project="drones"] .night-trail{
+ position:absolute;inset:4% 2% 25%;z-index:3;display:grid;place-items:center;pointer-events:none;
+ --branch:clamp(0,var(--branch-progress,0),1);
+ --approach:clamp(0,calc((var(--branch) - .335)*3.3),1);
+ --lamp:clamp(0,calc((var(--branch) - .665)*4.45),1);
+ --on:clamp(0,calc((var(--branch) - .326)*23),1);
+ opacity:var(--on);
+}
+.night-trail-world{display:block;width:100%;height:100%;overflow:visible}
+.night-trail-contours{
+ opacity:calc(.29 + var(--approach)*.54);
+ transform:translateX(calc((1 - var(--approach))*72px));transform-origin:50% 70%;
+}
+.night-trail-craft{
+ transform-origin:538px 144px;
+ transform:translate(calc((1 - var(--approach))*-315px),calc((1 - var(--approach))*80px))
+ rotate(calc((1 - var(--approach))*-11deg)) scale(calc(1.05 - var(--approach)*.37 + var(--lamp)*.08));
+ filter:drop-shadow(0 8px 11px #02061b9e);
+}
+.night-trail-people{
+ transform:translate(calc(var(--lamp)*127px),calc(var(--lamp)*-32px));
+ opacity:clamp(.19,calc(.29 + var(--approach)*.28 + var(--lamp)*.48),1);
+ filter:drop-shadow(0 8px 8px #0609189c) brightness(calc(.74 + var(--lamp)*.31));
+}
+.night-trail-hint{opacity:clamp(0,calc((var(--approach) - .22)*2.1),1)}
+.night-trail-ray{
+ opacity:calc(var(--lamp)*.88);transform-origin:538px 144px;
+ transform:rotate(calc((1 - var(--lamp))*16deg)) scaleX(calc(.88 + var(--lamp)*.12));
+}
+.night-trail-pool{
+ opacity:calc(var(--lamp)*.72);transform:translateX(calc((1 - var(--lamp))*-89px));
+}
+.night-trail-guide{
+ fill:none;stroke:#e2fff0;stroke-width:3.1;stroke-linecap:round;
+ stroke-dasharray:1px;stroke-dashoffset:calc((1 - var(--lamp))*1px);
+ filter:drop-shadow(0 0 7px #b1f8d3);
+ opacity:calc(var(--lamp)*.93);
+}
+.night-trail-kicker{
+ position:absolute;right:5%;top:12%;color:#dbf8e6;font:650 clamp(8px,1vw,12px)/1.3 var(--mono);letter-spacing:.084em;
+ text-shadow:0 2px 6px #030415;display:flex;align-items:center;gap:7px;opacity:calc(.38 + var(--lamp)*.62)
+}
+.night-trail-kicker::before{content:"";width:6px;height:6px;border-radius:100%;background:#c9ffe3;box-shadow:0 0 12px #9ff9d8;opacity:var(--lamp)}
+.atlas-film .night-trail-spacer{background:none!important;box-shadow:none!important}
+@media(max-width:730px){
+ .film-deck[data-project="drones"] .night-trail{inset:7% -3% 29%}
+ .night-trail-kicker{top:12%;right:8%;font-size:8px}
+}
+
+/* Keep the flight corridor visible while moving from one branch to another. */
+.atlas.is-deep .tunnel-rings{opacity:var(--tunnel-opacity,var(--story-opacity))}
+.atlas-pointer-hint{
+ position:absolute;z-index:10;left:0;top:0;pointer-events:none;opacity:0;visibility:hidden;
+ max-width:min(280px,70%);padding:7px 10px;border:1px solid #aa91fc73;border-radius:6px;
+ color:#f0e9fb;background:#141325ee;box-shadow:0 6px 21px #07081bb5;
+ font:600 11px/1.35 var(--sans);text-align:left;
+ transition:opacity .14s ease,visibility 0s .14s
+}
+.atlas-pointer-hint.is-visible{
+ opacity:1;visibility:visible;transition:opacity .14s ease
+}
+.atlas.is-wheel-armed .atlas-pointer-hint,.atlas-stage.is-dragging .atlas-pointer-hint{
+ opacity:0!important;visibility:hidden!important;transition:none!important
+}
+.page-fiber-surge{
+ visibility:hidden;z-index:4;
+ -webkit-mask-image:radial-gradient(circle at var(--surge-x) var(--surge-y),transparent max(0px,calc(var(--surge-radius) - 194px)),#000 calc(var(--surge-radius) - 111px),#000 calc(var(--surge-radius) - 25px),transparent calc(var(--surge-radius) + 77px));
+ mask-image:radial-gradient(circle at var(--surge-x) var(--surge-y),transparent max(0px,calc(var(--surge-radius) - 194px)),#000 calc(var(--surge-radius) - 111px),#000 calc(var(--surge-radius) - 25px),transparent calc(var(--surge-radius) + 77px));
+}
+.page-fiber-surge.is-running{visibility:visible}
+.page-fiber-surge .fiber-web{opacity:var(--surge-strength,.9)}
+.page-fiber-surge .wire-thread{stroke:#dbeaff;stroke-width:2.7;opacity:.76;filter:drop-shadow(0 0 7px var(--wire-ink))}
+.page-fiber-surge .wire-light{stroke-width:2.5;stroke-dasharray:.23 .9 .23 .9 1.55 4.25;stroke-dashoffset:calc(var(--surge-radius,60px)*.03125)}
+.page-fiber-surge .fiber-route .fiber-core{stroke:#e0eaff;stroke-width:2.2;opacity:.96;filter:drop-shadow(0 0 7px var(--fiber-glow))}
+.page-fiber-surge .fiber-route .fiber-return{stroke-width:1.75;opacity:.8}
+.fiber-stream .has-site-surge text{fill:#fff;filter:drop-shadow(0 0 4px #b8d7ff)}
+@media(prefers-reduced-motion:reduce){.page-fiber-surge{mask-image:none;-webkit-mask-image:none;opacity:.2}}

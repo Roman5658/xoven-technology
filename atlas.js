@@ -29,14 +29,14 @@
   const cloud=Array.from({length:185},()=>({x:rnd(),y:rnd(),s:rnd(),l:rnd()}));
   let branch=null, aimed=null, goal=0, depth=0, focusFrame=-1, frames=[];
   let wheelFlight=null, retreating=false, alternate=null, pendingRoute=null;
-  let routePointer=null, alternatePointer=null, filmDeck=null;
+  let routePointer=null, alternatePointer=null, filmDeck=null, cameraCarry=null;
   const wheelLead=.83; // maximum unfinished travel, in atlas depth units
   const wheelPause=170;
   const forwardStops=[2.5,5.5,8.52,max];
   const reverseStops=[6.5,3.5,.5,0];
   const core=atlas?.querySelector('.atlas-core');
   const coreWord=core?.querySelector('.oven-mark');
-  let corePulseAt=-Infinity, corePulseHeat=0, corePulseSign=1;
+  let corePulseAt=-Infinity, corePulseHeat=0, pagePulse=null;
   function pointsAtCore(e){
     if(branch||!coreWord)return false;
     const r=coreWord.getBoundingClientRect();
@@ -95,8 +95,73 @@
     lines.forEach(line=>line.classList.toggle('is-route-preview',line.dataset.route===id));
     queue();
   }
+  function atlasPose(x,y,distance,progress,visibilityFloor){
+    const c=smooth(progress/(2.45*distance)), magnification=1+c*.53;
+    return {
+      x:-x*c*magnification,y:-y*c*magnification,magnification,
+      opacity:Math.max(visibilityFloor,1-c*.89),follow:(1-c)*.12,
+      flareX:x*(1-c)*.58,flareY:y*(1-c)*.58,
+      flare:.20+.75*smooth(progress/1.82)*(1-smooth((progress-4.9)/4)),
+      ringX:x*(1-c)*.45,ringY:y*(1-c)*.45,travel:progress,
+      starX:x*smooth(progress/1.6),starY:y*smooth(progress/1.6)
+    };
+  }
+  function livePose(){
+    return atlasPose(routeX,routeY,routeDistance,depth,alternate ? .42 : retreating ? .25 : .11);
+  }
+  function blendPose(a,b,t){
+    const pose={};
+    for(const key of Object.keys(a))pose[key]=ease(a[key],b[key],t);
+    return pose;
+  }
+  function renderedPose(){
+    if(pendingRoute){
+      const route=pendingRoute, t=smooth(route.elapsed/(route.out+route.in));
+      const pose=blendPose(route.from,route.to,t);
+      // Take a small curved path between the two headings without recentering.
+      const dx=route.to.x-route.from.x, dy=route.to.y-route.from.y;
+      const arc=Math.sin(t*Math.PI)**2*.14, length=Math.max(150,Math.hypot(dx,dy));
+      pose.x-=dy/length*arc*150;
+      pose.y+=dx/length*arc*150;
+      return pose;
+    }
+    const pose=livePose();
+    return cameraCarry?blendPose(cameraCarry.from,pose,smooth(cameraCarry.elapsed/185)):pose;
+  }
+  function interruptTransfer(){
+    if(!pendingRoute)return;
+    cameraCarry=reduced.matches?null:{from:renderedPose(),elapsed:0};
+    pendingRoute=null;
+    atlas.style.setProperty('--ray',document.getElementById('path-'+branch)?.dataset.color||'#b7a5ff');
+  }
   function turnToward(id,amount,e){
-    pendingRoute={id,amount,point:{x:e.clientX,y:e.clientY}};
+    const target=nodes.find(node=>node.dataset.branch===id);
+    const template=document.getElementById('path-'+id);
+    if(!target||!(template instanceof HTMLTemplateElement))return;
+    const rect=stage.getBoundingClientRect(), r=target.querySelector('.atlas-planet').getBoundingClientRect();
+    const from=renderedPose();
+    // Recover the other's overview coordinates from the map's currently drawn transform.
+    const offsetX=r.left+r.width/2-rect.left-rect.width*.5;
+    const offsetY=r.top+r.height/2-rect.top-rect.height*.49;
+    const position={
+      x:(offsetX-panX-lookX*from.follow-from.x)/from.magnification+panX+lookX*.12,
+      y:(offsetY-panY-lookY*from.follow-from.y)/from.magnification+panY+lookY*.12,
+      distance:Number(target.dataset.distance)||1
+    };
+    const arrival=clamp(amount*.0063,.45,.57), point={x:e.clientX,y:e.clientY};
+    if(reduced.matches){
+      if(select(id,.55,false,point,position)){
+        depth=0;wheelFlight=null;cameraCarry=null;
+        steerWheel(amount,true);
+      }
+      return;
+    }
+    pendingRoute={
+      id,point,position,from,to:atlasPose(position.x,position.y,position.distance,arrival,.11),
+      start:depth,arrival,out:clamp(270+depth*83,295,960),in:235,elapsed:0,entered:false,extra:0,
+      oldTone:atlas.style.getPropertyValue('--ray')||'#b7a5ff',newTone:template.dataset.color
+    };
+    cameraCarry=null;
     goal=0;
     wheelFlight=null;
     showAlternate(id);
@@ -109,13 +174,12 @@
     if(stars){sky.width=Math.ceil(sceneW*scaleFactor);sky.height=Math.ceil(sceneH*scaleFactor);}
     drawScene();
   }
-  function drawStars(){
+  function drawStars(pose){
     if(!stars)return;
     const cx=sceneW*.5,cy=sceneH*.49;
-    const toward=smooth(depth/1.6);
-    const ox=(-lookX*.12-panX*.23-routeX*toward*.24)*(reduced.matches?0:1);
-    const oy=(-lookY*.12-panY*.23-routeY*toward*.24)*(reduced.matches?0:1);
-    const travel=reduced.matches?0:depth;
+    const ox=(-lookX*.12-panX*.23-pose.starX*.24)*(reduced.matches?0:1);
+    const oy=(-lookY*.12-panY*.23-pose.starY*.24)*(reduced.matches?0:1);
+    const travel=reduced.matches?0:pose.travel;
     stars.setTransform(scaleFactor,0,0,scaleFactor,0,0);
     stars.clearRect(0,0,sceneW,sceneH);
     for(const star of cloud){
@@ -169,26 +233,35 @@
   }
   function drawScene(){
     if(!atlas)return;
-    const change=smooth(depth/(2.45*routeDistance));
-    const follow=(1-change)*.12;
-    const scale=mapZoom*(1+change*.53);
+    const pose=renderedPose();
     atlas.style.setProperty('--d',unitless(depth));
-    atlas.style.setProperty('--pan-x',px(panX+lookX*follow));
-    atlas.style.setProperty('--pan-y',px(panY+lookY*follow));
-    atlas.style.setProperty('--approach-x',px(reduced.matches?0:-routeX*change*(1+change*.53)));
-    atlas.style.setProperty('--approach-y',px(reduced.matches?0:-routeY*change*(1+change*.53)));
-    atlas.style.setProperty('--map-scale',unitless(reduced.matches?mapZoom:scale));
-    atlas.style.setProperty('--map-opacity',unitless(reduced.matches?(branch?.14:1):Math.max(alternate?.42:retreating?.25:.11,1-change*.89)));
-    atlas.style.setProperty('--story-opacity',unitless(reduced.matches?(branch?1:0):smooth(depth/(.78*routeDistance))));
-    atlas.style.setProperty('--flare-x',px(sceneW*.5+routeX*(1-change)*.58+lookX*.13));
-    atlas.style.setProperty('--flare-y',px(sceneH*.49+routeY*(1-change)*.58+lookY*.13));
-    atlas.style.setProperty('--flare',unitless(.20+.75*smooth(depth/1.82)*(1-smooth((depth-4.9)/4))));
-    atlas.style.setProperty('--rleft',px(sceneW*.5+routeX*(1-change)*.45));
-    atlas.style.setProperty('--rtop',px(sceneH*.49+routeY*(1-change)*.45));
+    atlas.style.setProperty('--pan-x',px(panX+lookX*pose.follow));
+    atlas.style.setProperty('--pan-y',px(panY+lookY*pose.follow));
+    atlas.style.setProperty('--approach-x',px(reduced.matches?0:pose.x));
+    atlas.style.setProperty('--approach-y',px(reduced.matches?0:pose.y));
+    atlas.style.setProperty('--map-scale',unitless(mapZoom*(reduced.matches?1:pose.magnification)));
+    atlas.style.setProperty('--map-opacity',unitless(reduced.matches?(branch?.14:1):pose.opacity));
+    const story=reduced.matches?(branch?1:0):smooth(depth/(.78*routeDistance));
+    const route=pendingRoute;
+    const bridge=route&&!reduced.matches
+      ? .38*(route.elapsed<route.out?smooth(route.elapsed/route.out):1-smooth((route.elapsed-route.out)/route.in))
+      :0;
+    const tunnel=Math.max(story,bridge);
+    atlas.style.setProperty('--story-opacity',unitless(story));
+    atlas.style.setProperty('--tunnel-opacity',unitless(tunnel));
+    atlas.style.setProperty('--flare-x',px(sceneW*.5+pose.flareX+lookX*.13));
+    atlas.style.setProperty('--flare-y',px(sceneH*.49+pose.flareY+lookY*.13));
+    atlas.style.setProperty('--flare',unitless(pose.flare));
+    atlas.style.setProperty('--rleft',px(sceneW*.5+pose.ringX));
+    atlas.style.setProperty('--rtop',px(sceneH*.49+pose.ringY));
+    if(pendingRoute){
+      const mix=smooth(pendingRoute.elapsed/(pendingRoute.out+pendingRoute.in))*100;
+      atlas.style.setProperty('--ray','color-mix(in srgb, '+pendingRoute.oldTone+', '+pendingRoute.newTone+' '+mix.toFixed(2)+'%)');
+    }
     for(let i=0;i<rings.length;i++){
-      const z=depth*126-i*153-135, r=rings[i];
+      const z=pose.travel*126-i*153-135, r=rings[i];
       r.style.setProperty('--ring-z',px(z));
-      r.style.setProperty('--ring-spin',(6*i+depth*4).toFixed(2)+'deg');
+      r.style.setProperty('--ring-spin',(6*i+pose.travel*4).toFixed(2)+'deg');
       r.style.setProperty('--ring-opacity',unitless((.26-i*.019)*(1-smooth((z-290)/360))));
     }
     if(branch){
@@ -233,7 +306,7 @@
     }
     output.textContent=String(Math.round(depth)).padStart(2,'0')+' / '+String(max).padStart(2,'0');
     describeApproach();
-    drawStars();
+    drawStars(pose);
   }
   function updateButtons(){
     if(!controls)return;
@@ -244,35 +317,69 @@
     const dt=last?Math.min(34,Math.max(1,now-last)):16;
     last=now;
     const wheelSpeed=wheelFlight?.speed??0;
-    const easeTime=pendingRoute?58:wheelFlight?ease(89,56,wheelSpeed):285;
-    const rate=pendingRoute ? .013 : wheelFlight?ease(.0028,.0092,wheelSpeed):.0027;
+    const easeTime=wheelFlight?ease(89,56,wheelSpeed):285;
+    const rate=wheelFlight?ease(.0028,.0092,wheelSpeed):.0027;
     const f=reduced.matches?1:1-Math.exp(-dt/easeTime);
     const p=reduced.matches?1:1-Math.exp(-dt/(dragging?48:111));
     const look=reduced.matches?1:1-Math.exp(-dt/160);
-    const planned=(goal-depth)*f;
-    depth+=reduced.matches?planned:clamp(planned,-dt*rate,dt*rate);panX=ease(panX,nextPanX,p);panY=ease(panY,nextPanY,p);mapZoom=ease(mapZoom,nextZoom,reduced.matches?1:1-Math.exp(-dt/(pinch?47:115)));
+    panX=ease(panX,nextPanX,p);panY=ease(panY,nextPanY,p);mapZoom=ease(mapZoom,nextZoom,reduced.matches?1:1-Math.exp(-dt/(pinch?47:115)));
     lookX=ease(lookX,aimX,look);lookY=ease(lookY,aimY,look);
-    const more=Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>.009||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
-    if(!more){depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
-    if(branch&&goal===0&&depth<.045){
-      const next=pendingRoute;
-      end(!next&&(film.contains(document.activeElement)||controls.contains(document.activeElement)));
-      if(next&&select(next.id,.45,false,next.point))steerWheel(next.amount,true);
+    if(cameraCarry){
+      cameraCarry.elapsed+=dt;
+      if(reduced.matches||cameraCarry.elapsed>=185)cameraCarry=null;
     }
+    if(pendingRoute){
+      const next=pendingRoute, duration=next.out+next.in;
+      next.elapsed=reduced.matches?duration:Math.min(duration,next.elapsed+dt);
+      if(next.elapsed<next.out)depth=next.start*(1-smooth(next.elapsed/next.out));
+      else{
+        if(!next.entered){
+          // Swap the content only at zero local opacity. Keep the same world pose,
+          // mounted controls, and route transition across this handoff.
+          if(!select(next.id,next.arrival,false,next.point,next.position)){
+            interruptTransfer();
+            return queue();
+          }
+          next.entered=true;
+        }
+        depth=next.arrival*smooth((next.elapsed-next.out)/next.in);
+      }
+      if(next.elapsed>=duration){
+        pendingRoute=null;
+        depth=goal=next.arrival;
+        atlas.style.setProperty('--ray',next.newTone);
+        if(next.extra)steerWheel(next.extra);
+        else updateButtons();
+      }
+    }else{
+      const planned=(goal-depth)*f;
+      depth+=reduced.matches?planned:clamp(planned,-dt*rate,dt*rate);
+      if(branch&&goal===0&&depth<.045){
+        end(film.contains(document.activeElement)||controls.contains(document.activeElement));
+      }
+    }
+    const more=!!(pendingRoute||cameraCarry)||Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>.009||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
+    if(!more){depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
     drawScene();
     if(more)queue();
   }
   function queue(){if(!raf)raf=requestAnimationFrame(animate);}
-  function select(id,amount,focusStage=false,point=null){
+  function select(id,amount,focusStage=false,point=null,position=null){
     const template=document.getElementById('path-'+id);
     const node=nodes.find(node=>node.dataset.branch===id);
-    if(branch||!node||!(template instanceof HTMLTemplateElement))return false;
-    const rect=stage.getBoundingClientRect(), target=node.querySelector('.atlas-planet').getBoundingClientRect();
-    routeX=target.left+target.width/2-rect.left-rect.width*.5;
-    routeY=target.top+target.height/2-rect.top-rect.height*.49;
+    if((branch&&!position)||!node||!(template instanceof HTMLTemplateElement))return false;
+    if(position){
+      routeX=position.x;routeY=position.y;
+      branch=null;retreating=false;showAlternate(null);
+      if(film.contains(document.activeElement))stage.focus({preventScroll:true});
+    }else{
+      const rect=stage.getBoundingClientRect(), target=node.querySelector('.atlas-planet').getBoundingClientRect();
+      routeX=target.left+target.width/2-rect.left-rect.width*.5;
+      routeY=target.top+target.height/2-rect.top-rect.height*.49;
+    }
     aim(id);
     routePointer=point;
-    branch=id;inspected=id;routeDistance=Number(node.dataset.distance)||1;goal=clamp(amount,.55,max);focusFrame=-1;lastFrameLabel='';
+    branch=id;inspected=id;routeDistance=position?.distance||Number(node.dataset.distance)||1;goal=clamp(amount,.55,max);focusFrame=-1;lastFrameLabel='';
     film.replaceChildren(template.content.cloneNode(true));
     film.querySelectorAll('img').forEach(image=>{image.draggable=false;});
     filmDeck=film.querySelector('.film-deck');
@@ -293,7 +400,7 @@
   }
   function end(restoreFocus=false){
     const previous=branch;
-    branch=null;depth=goal=0;focusFrame=-1;wheelFlight=null;pendingRoute=null;retreating=false;showAlternate(null);
+    branch=null;depth=goal=0;focusFrame=-1;wheelFlight=null;pendingRoute=null;cameraCarry=null;retreating=false;showAlternate(null);
     routeX=routeY=0;routeDistance=1;
     frames=[];filmDeck=null;routePointer=null;film.replaceChildren();
     controls.hidden=true;
@@ -306,6 +413,7 @@
   }
   function step(n){
     if(!branch)return;
+    interruptTransfer();
     wheelFlight=null;
     goal=clamp(goal+n,0,max);updateButtons();queue();
   }
@@ -334,7 +442,7 @@
     if(!wheelFlight&&!pendingRoute)return;
     goal=depth;
     wheelFlight=null;
-    pendingRoute=null;
+    interruptTransfer();
     retreating=false;
     showAlternate(null);
     updateButtons();
@@ -344,6 +452,26 @@
     atlas.hidden=false;
     atlas.classList.toggle('ios-direct',iosTouch);
     document.querySelectorAll('[data-atlas-jump]').forEach(a=>a.setAttribute('href','#atlas'));
+    const wheelHint=document.createElement('span');
+    wheelHint.className='atlas-pointer-hint';
+    wheelHint.setAttribute('aria-hidden','true');
+    wheelHint.textContent={
+      ru:'Кликни, затем прокрути над нужным объектом',
+      pl:'Kliknij, a potem przewijaj nad wybranym obiektem',
+      en:'Click, then scroll over the object you want'
+    }[document.documentElement.lang]||'Click, then scroll over the object you want';
+    stage.append(wheelHint);
+    function placeWheelHint(ev){
+      const exclude=ev.target instanceof Element&&ev.target.closest('a,.inspect-enter,[data-page-scroll]');
+      if(wheelArmed||!desktopPointer.matches||(ev.pointerType&&ev.pointerType!=='mouse')||exclude||dragging?.moved){
+        wheelHint.classList.remove('is-visible');return;
+      }
+      const r=stage.getBoundingClientRect();
+      const x=clamp(ev.clientX-r.left+15,8,Math.max(8,r.width-wheelHint.offsetWidth-8));
+      const y=clamp(ev.clientY-r.top+18,8,Math.max(8,r.height-wheelHint.offsetHeight-8));
+      wheelHint.style.transform='translate3d('+px(x)+','+px(y)+',0)';
+      wheelHint.classList.add('is-visible');
+    }
     function arm(value){
       if(wheelArmed===value)return;
       wheelArmed=value;
@@ -363,6 +491,7 @@
       if(e.target instanceof Element&&e.target.closest('a,.inspect-enter'))return;
       arm(!wheelArmed);
       if(wheelArmed)stage.focus({preventScroll:true});
+      placeWheelHint(e);
     });
     stage.addEventListener('pointerover',e=>{
       if(e.pointerType==='mouse'&&e.target instanceof Element&&e.target.closest('[data-page-scroll]'))showAlternate(null);
@@ -373,6 +502,7 @@
     document.addEventListener('keydown',e=>{if(e.key==='Escape')arm(false);});
     stage.addEventListener('pointermove',ev=>{
       if(pinch&&ev.pointerType==='touch')return;
+      placeWheelHint(ev);
       if(dragging&&ev.pointerId===dragging.id){
         const dx=ev.clientX-dragging.x,dy=ev.clientY-dragging.y;
         if(!dragging.moved&&Math.hypot(dx,dy)>6){
@@ -424,6 +554,7 @@
     stage.addEventListener('pointercancel',release);
     stage.addEventListener('lostpointercapture',release);
     stage.addEventListener('pointerleave',ev=>{
+      wheelHint.classList.remove('is-visible');
       if(ev.pointerType==='mouse'&&!dragging?.moved)showAlternate(null);
       if(!branch&&!dragging?.moved){aim(null);aimX=aimY=0;queue();release(ev);}
     });
@@ -458,6 +589,7 @@
       if(!pinch||!Number.isFinite(ratio)||ratio<=0)return;
       if(pinch.branch){
         if(!branch)return;
+        interruptTransfer();
         wheelFlight=null;
         goal=clamp(pinch.goal+Math.log2(ratio)*3.1,0,max);
         updateButtons();
@@ -563,14 +695,14 @@
           if(id&&select(id,.45,false,{x:e.clientX,y:e.clientY}))steerWheel(movement,true);
         }
       }else if(movement<0){
-        pendingRoute=null;
+        interruptTransfer();
         if(!retreating){
           retreating=true;
           showAlternate(alternateAt(e),e);
         }
         steerWheel(movement);
       }else if(pendingRoute){
-        pendingRoute.amount=Math.max(pendingRoute.amount,movement);
+        pendingRoute.extra=Math.max(pendingRoute.extra,movement);
       }else{
         const nearMarked=alternate&&alternatePointer&&Math.hypot(e.clientX-alternatePointer.x,e.clientY-alternatePointer.y)<25;
         const id=alternateAt(e)||(nearMarked?alternate:null);
@@ -592,7 +724,7 @@
     controls.addEventListener('click',e=>{
       const b=e.target.closest('button');
       if(!b)return;
-      if(b.hasAttribute('data-reset')){wheelFlight=null;goal=0;stage.focus({preventScroll:true});queue();}
+      if(b.hasAttribute('data-reset')){interruptTransfer();wheelFlight=null;goal=0;stage.focus({preventScroll:true});queue();}
       else if(b.dataset.step)step(Number(b.dataset.step)*1.7);
     });
     if('ResizeObserver' in window)new ResizeObserver(skySize).observe(stage);
@@ -638,12 +770,35 @@
     return {el,xAt,packets,extra:i*101};
   });
   const web=document.querySelector('.fiber-web');
+  // Apply the same traveling wave to the full page weave and both edge fibers.
+  const fiberSource=web?.closest('.page-fibers');
+  const fiberSurge=fiberSource?.cloneNode(true);
+  if(fiberSurge){
+    fiberSurge.classList.add('page-fiber-surge');
+    fiberSurge.querySelectorAll('.fiber-stream').forEach(el=>el.remove());
+    fiberSource.after(fiberSurge);
+  }
+  function paintPagePulse(now){
+    if(!fiberSurge||!pagePulse)return null;
+    const age=now-pagePulse.at;
+    const radius=60+age*2.15;
+    if((reduced.matches&&age>500)||radius>pagePulse.limit+285){
+      fiberSurge.classList.remove('is-running');
+      pagePulse=null;
+      return null;
+    }
+    fiberSurge.classList.add('is-running');
+    fiberSurge.style.setProperty('--surge-radius',px(radius));
+    fiberSurge.style.setProperty('--surge-strength',unitless(Math.min(1,corePulseHeat)));
+    return reduced.matches?null:{...pagePulse,radius};
+  }
   let priorScroll=window.scrollY, scrollDirection=1, scrollPulseAt=performance.now();
   function paintFibers(vh,now=performance.now()){
     const y=window.scrollY,diff=y-priorScroll;
     if(Math.abs(diff)>.05){scrollDirection=Math.sign(diff);scrollPulseAt=now;}
     priorScroll=y;
     const idle=Math.max(0,now-scrollPulseAt-200)*.028;
+    const surge=paintPagePulse(now);
     web?.style.setProperty('--wire-drive',unitless(-(y*.037+idle*.115)));
     for(const f of fibers){
       const bounds=f.el.getBoundingClientRect();
@@ -666,7 +821,9 @@
         const tx=f.xAt(ty);
         const alpha=smooth(local/90)*smooth((bounds.height-local)/90);
         const bx=clamp(x+(x>63?-1:1)*6.8*gx,13,83);
-        group.setAttribute('opacity',unitless(alpha*.90));
+        const near=surge?1-smooth(Math.abs(Math.hypot(bounds.left+x*bounds.width/96-surge.x,y+screen-surge.y)-surge.radius)/170):0;
+        group.classList.toggle('has-site-surge',near>.19);
+        group.setAttribute('opacity',unitless(alpha*(.72+near*.28)));
         group.setAttribute('data-packet',String(k));
         trail.setAttribute('x1',x.toFixed(2));trail.setAttribute('y1',py.toFixed(2));
         trail.setAttribute('x2',tx.toFixed(2));trail.setAttribute('y2',ty.toFixed(2));
@@ -708,25 +865,35 @@
       node.style.setProperty('--orbit-x',unitless(x)+'%');node.style.setProperty('--orbit-y',unitless(y)+'%');
       const path='M50 49L'+unitless(x)+' '+unitless(y);
       line.setAttribute('d',path);hit?.setAttribute('d',path);burst.setAttribute('d',path);
-      burst.style.opacity=staticMode||!running?'0':unitless(Math.min(1,corePulseHeat)*(1-smooth((burstP-.74)/.26)));
+      burst.style.opacity='0';
       burst.style.strokeDashoffset=unitless(-4-burstP*93);
       bits.style.setProperty('--bit-visibility',running?'1':'.82');
-      const k=(now/(30+i*3)+i*6)%100, along=staticMode?.5:(running?.06+burstP*.89:.08+k*.0082);
+      const k=(now/(30+i*3)+i*6)%100, along=staticMode?.5:.08+k*.0082;
       diode?.setAttribute('cx',unitless(ease(50,x,along)));diode?.setAttribute('cy',unitless(ease(49,y,along)));
       bits.setAttribute('x',unitless(ease(50,x,along)+.85));bits.setAttribute('y',unitless(ease(49,y,along)-.8));
-      const letter=running?Math.floor(burstP*12+i*4+33)%28:Math.floor(k/4)%28;
+      const letter=Math.floor(k/4)%28;
       const signal=word.slice(letter,letter+5);
-      bits.textContent=staticMode?'':(running&&corePulseSign<0?[...signal].reverse().join(''):signal);
+      bits.textContent=staticMode?'':signal;
     }
   }
   function sendCorePulse(increment){
     const now=performance.now();
     corePulseHeat=clamp(Math.abs(increment)*.44+.48,.53,1.18);
-    corePulseSign=Math.sign(increment);
-    // Group one trackpad tick train into one outward signal, rather than restart every event.
-    if(now-corePulseAt>390)corePulseAt=now;
+    // Group a burst of wheel ticks into one wave, with its origin at Xoven in document space.
+    if(now-corePulseAt>390){
+      corePulseAt=now;
+      const r=core.getBoundingClientRect(), site=fiberSource?.getBoundingClientRect();
+      if(fiberSurge&&site&&!pagePulse){
+        const x=clamp(r.left+r.width/2,0,site.width),y=clamp(r.top+r.height/2+scrollY,0,site.height);
+        const limit=Math.hypot(Math.max(x,site.width-x),Math.max(y,site.height-y));
+        pagePulse={at:now,x,y,limit};
+        fiberSurge.style.setProperty('--surge-x',px(x));
+        fiberSurge.style.setProperty('--surge-y',px(y));
+      }
+    }
     paintOrbits(now,true);
-    if(reduced.matches)setTimeout(()=>{if(performance.now()-corePulseAt>=1450)paintOrbits(performance.now(),true);},1470);
+    paintPagePulse(now);
+    if(reduced.matches)setTimeout(()=>{paintPagePulse(performance.now()); if(performance.now()-corePulseAt>=1450)paintOrbits(performance.now(),true);},1470);
   }
   let pending=false;
   function paintScroll(){
@@ -774,7 +941,7 @@
     if(document.hidden||reduced.matches)return;
     const now=performance.now();
     if(atlasOnscreen&&!branch&&!dragging&&!pinch)paintOrbits(now);
-    if(now-scrollPulseAt>200)paintFibers(innerHeight,now);
+    if(now-scrollPulseAt>200||pagePulse)paintFibers(innerHeight,now);
   },49);
   function refreshMotion(){paintOrbits(performance.now(),true);onScroll();}
   reduced.addEventListener?.('change',refreshMotion);

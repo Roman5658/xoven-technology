@@ -128,3 +128,36 @@
   .automation-cutout :is(.auto-float,.auto-ambient,.auto-desk){transform:none}
   .automation-cutout .auto-ambient{transform:translateX(-50%)}
 }
+
+/* Continuous paper-to-display transformation; underlying orbit and captions remain free. */
+.film-deck[data-project="automation"] > .automation-morph {
+  position:absolute;
+  pointer-events:none;
+  inset:5% max(0px,calc((100% - 1120px)/2)) 26%;
+  z-index:2;
+  overflow:visible;
+}
+.automation-morph .auto-morph-stage {position:relative;display:block;width:100%;height:100%;overflow:visible}
+.automation-morph .auto-morph-aura {
+  position:absolute;inset:0;
+  background:radial-gradient(ellipse at 51% 59%,#9f60cc2d,transparent 58%);
+}
+.auto-morph-stage .auto-morph-writer,
+.auto-morph-stage .auto-morph-rest,
+.auto-morph-stage .auto-morph-display {filter:drop-shadow(0 24px 24px #0206179c)}
+.auto-morph-stage .auto-morph-display,
+.auto-morph-stage .auto-morph-draft,.auto-morph-stage .auto-morph-rest {opacity:0}
+.auto-morph-stage .auto-morph-shard {opacity:0}
+.auto-morph-stage .auto-shard-edge {stroke:#e6d9fc;stroke-width:1.75;stroke-linejoin:round;filter:drop-shadow(0 0 8px #c099e0)}
+.auto-morph-stage .auto-morph-title {
+  fill:#f3ecff;font:650 35px/1 system-ui,sans-serif;letter-spacing:-.02em;
+}
+.auto-morph-stage .auto-morph-lines {fill:#d7e2ff;font:500 27px/1 system-ui,sans-serif;font-kerning:normal}
+.auto-morph-stage .auto-morph-foot {fill:#afa7d8;font:500 19px/1 system-ui,sans-serif;opacity:0}
+.film-deck[data-project="automation"] .auto-morph-caption-gap {visibility:hidden}
+@media (max-width:730px) {
+  .film-deck[data-project="automation"] > .automation-morph {inset:10% 4% 28%}
+  .auto-morph-stage .auto-morph-title {font-size:38px}
+  .auto-morph-stage .auto-morph-lines {font-size:30px}
+  .auto-morph-stage .auto-morph-foot {font-size:23px}
+}

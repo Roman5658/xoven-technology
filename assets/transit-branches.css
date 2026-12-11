@@ -1,0 +1,68 @@
+/* One continuous fictional transit network, scrubbed by atlas depth. */
+.film-deck[data-project="comms"] .transit-network{
+ --p:clamp(0,var(--branch-progress,0),1);
+ --board:clamp(0,calc((var(--p) - .43)*4.5),1);
+ position:absolute;inset:5% -1% 23%;z-index:3;pointer-events:none;display:grid;place-items:center;
+ opacity:clamp(0,calc(var(--p)*14),1);
+}
+.transit-network::before{
+ content:"";position:absolute;inset:7% 3% 3%;opacity:.65;
+ background:radial-gradient(ellipse at 42% 52%,#2d79902d,transparent 71%);
+}
+.transit-network-map{
+ width:100%;height:100%;overflow:visible;display:block;
+ transform:translateX(calc(var(--board)*-2.5%)) scale(calc(.97 + var(--p)*.05));
+}
+.transit-network-layout{opacity:.63}
+.transit-water{fill:#4d76b0;fill-opacity:.16;stroke:#81a9e3;stroke-opacity:.40;stroke-width:1.6}
+.transit-roads{stroke:#76b9cc;stroke-opacity:.29;fill:none;stroke-width:1.8}
+.transit-roads-alt{stroke:#78c7d2;stroke-opacity:.14;fill:none;stroke-width:3.2}
+.transit-place{text-anchor:middle;fill:#cee7f0;fill-opacity:.68;font:650 12px var(--mono,monospace);letter-spacing:.13em}
+.transit-route{fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.88;filter:drop-shadow(0 0 4px currentColor)}
+.transit-route.is-secondary{stroke-width:3.2;opacity:.76}
+.transit-stop{fill:#151a30;stroke:currentColor;stroke-width:1.7}
+.transit-hub{fill:#111a2b;stroke:#e2fff9;stroke-width:2.1}
+.transit-hub-outer{fill:none;stroke:#e2fff9;stroke-opacity:.46;stroke-width:1.4;stroke-dasharray:3 4}
+.transit-vehicle{filter:drop-shadow(0 1px 5px #0e142e) drop-shadow(0 0 4px currentColor)}
+.transit-vehicle .body{fill:#111829;fill-opacity:.97;stroke:currentColor;stroke-width:1.6;}
+.transit-vehicle .bus-symbol,.transit-vehicle .bus-wheel{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.transit-vehicle text{fill:currentColor;font:850 16.3px var(--mono,monospace);text-anchor:middle}
+.transit-network-meta{
+ position:absolute;left:8%;top:7%;display:flex;align-items:center;gap:8px;
+ font:750 clamp(8px,1vw,12px)/1.2 var(--mono,monospace);letter-spacing:.087em;
+ text-transform:uppercase;color:#b9f4f4;text-shadow:0 2px 6px #020512;
+}
+.transit-network-meta::before{content:"";width:6px;height:6px;border-radius:100%;background:#a1edf9;box-shadow:0 0 11px #8be5fa}
+.transit-legend{
+ position:absolute;left:9%;bottom:4%;display:flex;flex-wrap:wrap;gap:7px;
+ font:850 clamp(8px,1.1vw,12px) var(--mono,monospace);
+}
+.transit-legend span{
+ border:1px solid currentColor;border-radius:4px;padding:.2em .46em;background:#121b2ee0;
+ color:var(--line-color);display:flex;align-items:center;gap:.45em;
+ box-shadow:0 0 12px #080b1b94;
+}
+.transit-legend i{width:7px;height:2px;background:currentColor;display:inline-block}
+.transit-stop-card{
+ position:absolute;right:5%;top:-2%;min-width:16%;padding:7px 10px 6px;max-width:37%;
+ color:#e7fff9;background:linear-gradient(100deg,#181d39ef,#112030ac);
+ border-left:1px solid #b1f5ee9e;box-shadow:0 7px 18px #090e2644;
+ opacity:var(--board);transform:translateY(calc((1 - var(--board))*-12px));
+ font:750 clamp(8px,1.05vw,12px)/1.36 var(--mono,monospace);
+}
+.transit-stop-card b{display:block;color:#9ddbdb;font-size:.81em;letter-spacing:.1em;margin-bottom:3px}
+.transit-stop-card .transit-stop-row{
+ display:flex;justify-content:space-between;align-items:center;gap:9px;margin-top:3px;
+ border-top:1px solid #a5eaff25;padding-top:3px
+}
+.transit-stop-card .transit-stop-row strong{color:var(--line-color)}
+.atlas-film .transit-network-spacer{background:none!important;box-shadow:none!important}
+@media(max-width:730px){
+ .film-deck[data-project="comms"] .transit-network{inset:6% -3% 27%}
+ .transit-network-map{height:92%;transform:none}
+ .transit-network-meta{top:12%;left:10%;font-size:7px}
+ .transit-stop-card{right:7%;top:-3%;max-width:39%;padding:4px 5px}
+ .transit-stop-card .transit-stop-row{gap:4px}
+ .transit-legend{left:10%;bottom:12%;gap:4px}
+ .transit-legend i{width:5px}
+}
