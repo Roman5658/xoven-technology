@@ -7,6 +7,11 @@
   const output=atlas?.querySelector('.atlas-readout');
   const live=atlas?.querySelector('.atlas-status');
   const camera=atlas?.querySelector('.map-camera');
+  const ident=atlas?.querySelector('.atlas-ident');
+  const inspect=atlas?.querySelector('.atlas-inspect');
+  const inspectName=inspect?.querySelector('.inspect-name'), inspectKind=inspect?.querySelector('.inspect-kind');
+  const inspectMore=inspect?.querySelector('.inspect-more'), inspectTopics=inspect?.querySelector('ul');
+  const inspectText=inspect?.querySelector('p');
   const sky=atlas?.querySelector('.atlas-sky canvas');
   const stars=sky?.getContext('2d');
   const nodes=[...(atlas?.querySelectorAll('[data-branch]')||[])];
@@ -26,7 +31,7 @@
   let panX=0,panY=0,nextPanX=0,nextPanY=0,mapZoom=1,nextZoom=1,aimX=0,aimY=0,lookX=0,lookY=0,routeX=0,routeY=0;
   let dragging=null,touch=null,pinch=null,skipClick=0,raf=0,last=0;
   let sceneW=1,sceneH=1,scaleFactor=1;
-  let lastFrameLabel='';
+  let lastFrameLabel='', inspected=null, renderedInspect=null;
 
   function aim(id){
     if(branch||aimed===id)return;
@@ -83,6 +88,34 @@
     }
   }
   function mapBounds(zoom){return {x:sceneW*(.25+(zoom-1)*.52),y:sceneH*(.22+(zoom-1)*.54)};}
+  function describeApproach(){
+    if(!inspect||!ident)return;
+    const id=branch||inspected;
+    const template=id?document.getElementById('path-'+id):null;
+    const valid=template instanceof HTMLTemplateElement;
+    const heading=valid?template.dataset.label:'XOVEN / ATLAS';
+    if(ident.textContent!==heading)ident.textContent=heading;
+    const open=valid&&!branch&&mapZoom>=1.13;
+    if(inspect.hidden===open)inspect.hidden=!open;
+    if(!open)return;
+    if(renderedInspect!==id){
+      const snippets=[...template.content.querySelectorAll('.story-frame')];
+      const first=snippets[0];
+      inspectName.textContent=heading;
+      inspectKind.textContent=first?.querySelector('.frame-head span:nth-child(2)')?.textContent||'';
+      inspectText.textContent=first?.querySelector('p')?.textContent||'';
+      inspectTopics.replaceChildren(...snippets.map(frame=>{
+        const li=document.createElement('li');
+        li.textContent=frame.querySelector('h3')?.textContent||'';
+        return li;
+      }));
+      inspect.style.setProperty('--inspect-tone',template.dataset.color);
+      renderedInspect=id;
+    }
+    const showDescription=mapZoom>=1.37,showTopics=mapZoom>=1.74;
+    if(inspectMore.hidden===showDescription)inspectMore.hidden=!showDescription;
+    if(inspectTopics.hidden===showTopics)inspectTopics.hidden=!showTopics;
+  }
   function drawScene(){
     if(!atlas)return;
     const change=smooth(depth/1.65);
@@ -128,6 +161,7 @@
       }
     }
     output.textContent=String(Math.round(depth)).padStart(2,'0')+' / '+String(max).padStart(2,'0');
+    describeApproach();
     drawStars();
   }
   function updateButtons(){
@@ -160,7 +194,7 @@
     routeX=target.left+target.width/2-rect.left-rect.width*.5;
     routeY=target.top+target.height/2-rect.top-rect.height*.49;
     aim(id);
-    branch=id;goal=clamp(amount,.55,max);focusFrame=-1;lastFrameLabel='';
+    branch=id;inspected=id;goal=clamp(amount,.55,max);focusFrame=-1;lastFrameLabel='';
     film.replaceChildren(template.content.cloneNode(true));
     frames=[...film.querySelectorAll('.story-frame')];
     atlas.style.setProperty('--ray',template.dataset.color);
@@ -237,7 +271,7 @@
       if(touch?.id===ev.pointerId)touch=null;
     }
     stage.addEventListener('dblclick',e=>{
-      if(!branch&&!(e.target instanceof Element&&e.target.closest('button'))){nextPanX=nextPanY=0;nextZoom=1;queue();}
+      if(!branch&&!(e.target instanceof Element&&e.target.closest('button'))){nextPanX=nextPanY=0;nextZoom=1;inspected=null;queue();}
     });
     stage.addEventListener('pointerup',release);
     stage.addEventListener('pointercancel',release);
@@ -255,6 +289,11 @@
       touch=null;skipClick=performance.now()+350;
       const g=gesture(e);
       pinch={span:g.span,zoom:nextZoom,goal,branch,anchorX:(g.x-nextPanX)/nextZoom,anchorY:(g.y-nextPanY)/nextZoom};
+      if(!branch){
+        const a=e.touches[0],b=e.touches[1];
+        inspected=findNearest((a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2,null);
+        aim(inspected);
+      }
       aimX=aimY=0;
     }
     stage.addEventListener('touchstart',startPinch,{passive:false});
@@ -278,9 +317,10 @@
     for(const ev of ['touchend','touchcancel'])stage.addEventListener(ev,e=>{
       if(pinch&&e.touches.length<2){
         pinch=null;touch=null;skipClick=performance.now()+240;
-        if(!branch&&nextZoom<1.035){nextZoom=1;nextPanX=nextPanY=0;queue();}
+        if(!branch&&nextZoom<1.035){nextZoom=1;nextPanX=nextPanY=0;inspected=null;queue();}
       }
     },{passive:true});
+    inspect?.querySelector('.inspect-enter')?.addEventListener('click',()=>{if(inspected&&performance.now()>skipClick)select(inspected,1.35,true);});
     atlas.addEventListener('wheel',e=>{
       if(e.ctrlKey||e.metaKey)return;
       // This zone deliberately keeps ordinary wheel events at both limits.
