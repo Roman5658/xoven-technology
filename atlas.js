@@ -403,7 +403,14 @@
     inspect?.querySelector('.inspect-enter')?.addEventListener('click',()=>{if(inspected&&performance.now()>skipClick)select(inspected,1.35,true);});
     atlas.addEventListener('wheel',e=>{
       if(e.ctrlKey||e.metaKey)return;
-      // This zone deliberately keeps ordinary wheel events at both limits.
+      const element=e.target instanceof Element?e.target:null;
+      if(!element||!stage.contains(element)||element.closest('[data-page-scroll]'))return;
+      // Only the flight field keeps wheel events at both limits.
+      const bounds=stage.getBoundingClientRect();
+      if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+        const lane=parseFloat(getComputedStyle(stage.querySelector('.atlas-lane')).width)||0;
+        if(e.clientX<bounds.left+lane||e.clientX>bounds.right-lane)return;
+      }
       e.preventDefault();
       if(Math.abs(e.deltaY)<Math.abs(e.deltaX)||e.deltaY===0)return;
       const increment=clamp(-delta(e,e.deltaY)*.0106,-1.7,1.7);
@@ -490,11 +497,34 @@
   const depthSection=document.querySelector('.depth');
   const effects=[...document.querySelectorAll('.split,.rail-tools,.steps li,.closing,.contact-copy,.contact-signal,.depth-content,.method>h2,.scroll-trace')];
   effects.forEach(el=>{el.classList.remove('reveal','go');el.classList.add('scroll-fx');});
+  const sequences=[...document.querySelectorAll('.scroll-sequence')].map(el=>({
+    el,paths:[...el.querySelectorAll('.seq-path :is(path,ellipse)')].map(shape=>{
+      const length=shape.getTotalLength();
+      shape.style.strokeDasharray=String(length);
+      return {shape,length};
+    })
+  }));
   let pending=false;
   function paintScroll(){
     pending=false;
-    if(reduced.matches)return;
+    if(reduced.matches){
+      for(const seq of sequences){
+        seq.el.style.setProperty('--sequence','1');
+        seq.el.style.setProperty('--sequence-x','0px');
+        seq.el.style.setProperty('--sequence-rise','0px');
+        for(const {shape} of seq.paths)shape.style.strokeDashoffset='0';
+      }
+      return;
+    }
     const vh=innerHeight;
+    for(const seq of sequences){
+      const r=seq.el.getBoundingClientRect();
+      const p=Math.min(smooth((vh-r.top)/(vh*.43)),smooth(r.bottom/(vh*.45)));
+      seq.el.style.setProperty('--sequence',unitless(p));
+      seq.el.style.setProperty('--sequence-x',px((p-.5)*Math.min(r.width*.75,710)));
+      seq.el.style.setProperty('--sequence-rise',px((1-p)*42));
+      for(const {shape,length} of seq.paths)shape.style.strokeDashoffset=String(length*(1-p));
+    }
     if(depthSection){
       const rect=depthSection.getBoundingClientRect();
       depthSection.style.setProperty('--depth',unitless(clamp((vh*.65-rect.top)/(vh+rect.height),0,1)));
