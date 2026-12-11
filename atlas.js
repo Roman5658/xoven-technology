@@ -504,6 +504,50 @@
       return {shape,length};
     })
   }));
+  const svgNS='http://www.w3.org/2000/svg';
+  const fibers=[...document.querySelectorAll('.fiber-route')].map((el,i)=>{
+    const wire=el.querySelector('[data-fiber]');
+    const stream=el.querySelector('.fiber-stream');
+    const length=wire.getTotalLength();
+    const packets=Array.from({length:6},(_,j)=>{
+      const group=document.createElementNS(svgNS,'g');
+      const trail=document.createElementNS(svgNS,'line');
+      const dot=document.createElementNS(svgNS,'circle');
+      const bit=document.createElementNS(svgNS,'text');
+      bit.textContent=((i*3+j+(j%3===0?1:0))%2).toString();
+      bit.setAttribute('y','-1.6');
+      dot.setAttribute('r',j%3===0?'1.75':'1.1');
+      group.append(trail,dot,bit);
+      stream.append(group);
+      return {group,trail,dot,bit,phase:(j/6+i*.117)%1};
+    });
+    return {el,wire,length,packets};
+  });
+  let priorScroll=window.scrollY, scrollDirection=1;
+  function paintFibers(vh){
+    const y=window.scrollY, diff=y-priorScroll;
+    if(Math.abs(diff)>.05)scrollDirection=Math.sign(diff);
+    priorScroll=y;
+    for(const f of fibers){
+      const bounds=f.el.getBoundingClientRect();
+      if(bounds.bottom<0||bounds.top>vh||!bounds.width||!bounds.height)continue;
+      const bitX=96/bounds.width*(bounds.width<34?.86:1.04),bitY=360/bounds.height;
+      for(const {group,trail,dot,bit,phase} of f.packets){
+        // Position follows the page offset; it reverses immediately on reverse scroll.
+        const unit=((y*.00042+phase)%1+1)%1;
+        const d=f.length*unit;
+        const loc=f.wire.getPointAtLength(d);
+        const tail=f.wire.getPointAtLength(clamp(d-scrollDirection*9,0,f.length));
+        const alpha=smooth(unit/.09)*smooth((1-unit)/.09);
+        group.setAttribute('opacity',unitless(alpha*.83));
+        trail.setAttribute('x1',loc.x.toFixed(2));trail.setAttribute('y1',loc.y.toFixed(2));
+        trail.setAttribute('x2',tail.x.toFixed(2));trail.setAttribute('y2',tail.y.toFixed(2));
+        dot.setAttribute('cx',loc.x.toFixed(2));dot.setAttribute('cy',loc.y.toFixed(2));
+        const x=clamp(loc.x+(loc.x>64?-1:1)*6.8*bitX,12,84);
+        bit.setAttribute('transform','translate('+x.toFixed(2)+' '+loc.y.toFixed(2)+') scale('+bitX.toFixed(3)+' '+bitY.toFixed(3)+')');
+      }
+    }
+  }
   let pending=false;
   function paintScroll(){
     pending=false;
@@ -517,6 +561,7 @@
       return;
     }
     const vh=innerHeight;
+    paintFibers(vh);
     for(const seq of sequences){
       const r=seq.el.getBoundingClientRect();
       const p=Math.min(smooth((vh-r.top)/(vh*.43)),smooth(r.bottom/(vh*.45)));
