@@ -1,20 +1,31 @@
-/* The project gallery shares the document's normal vertical scroll. */
+/* One project per row. The passage advances only with normal document scroll. */
 .project-gallery {
+  --passage-width: 930px;
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: clamp(16px, 2.8vw, 40px);
-  margin-top: clamp(30px, 5vw, 70px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(42px, 8vh, 105px);
+  margin-top: clamp(35px, 6vw, 82px);
+  padding-block: 8px 18px;
+  overflow-x: clip;
 }
-.gallery-entry { min-width: 0; }
-.gallery-entry:nth-child(even) { margin-top: clamp(20px, 5vw, 72px); }
+.project-gallery::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  width: 1px;
+  background: linear-gradient(transparent, #a08ff04d 10%, #a08ff038 90%, transparent);
+  pointer-events: none;
+}
+.gallery-entry { position: relative; min-width: 0; }
 .project-gallery .card {
-  width: 100%;
+  width: min(var(--passage-width), 100%);
   max-width: none;
   min-width: 0;
   scroll-snap-align: none;
-  height: 100%;
-  border-color: color-mix(in srgb, var(--tone, #9d83eb) 25%, var(--line));
+  margin-inline: auto;
+  border-color: color-mix(in srgb, var(--tone, #9d83eb) 30%, var(--line));
   background: linear-gradient(155deg, #19192b, #121425 78%);
 }
 .project-gallery .card-body h3 {
@@ -36,28 +47,41 @@
   height: clamp(105px, 12vw, 170px);
   filter: drop-shadow(0 0 16px color-mix(in srgb, var(--tone) 68%, transparent));
 }
-.gallery-entry:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.gallery-entry:last-child:nth-child(odd) .card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "badge badge" "art about";
-  align-items: center;
+@media (min-width: 740px) {
+  .project-gallery .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-areas: "badge badge" "art about";
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .project-gallery .card-top { grid-area: badge; }
+  .project-gallery .card-body {
+    grid-area: about;
+    align-self: center;
+  }
+  .project-gallery .card > :is(.product-art, .signal-art, .spatial-art, .meet-art, .field-art) {
+    grid-area: art;
+    height: auto;
+    min-height: clamp(190px, 23vw, 265px);
+  }
+  .gallery-entry:nth-child(even) .card {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas: "badge badge" "about art";
+  }
 }
-.gallery-entry:last-child:nth-child(odd) .card-top { grid-area: badge; }
-.gallery-entry:last-child:nth-child(odd) .field-art { grid-area: art; }
-.gallery-entry:last-child:nth-child(odd) .card-body { grid-area: about; }
 @media (prefers-reduced-motion: no-preference) {
   .project-gallery.is-scroll-reveal .card {
     opacity: var(--gallery-alpha, 1);
-    transform: translate3d(0, var(--gallery-lift, 0), 0);
+    transform: translate3d(var(--gallery-travel, 0), var(--gallery-lift, 0), 0);
   }
-  .project-gallery.is-scroll-reveal .gallery-entry:focus-within .card {
+  .project-gallery .gallery-entry:focus-within .card {
     opacity: 1;
     transform: none;
   }
 }
-@media (max-width: 700px) {
-  .project-gallery { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .gallery-entry:nth-child(even) { margin-top: 0; }
-  .gallery-entry:last-child:nth-child(odd) .card { display: flex; }
+@media (max-width: 739px) {
+  .project-gallery { gap: clamp(35px, 7vh, 60px); }
+  .project-gallery .card { width: min(100%, 560px); }
+  .project-gallery .card-body h3 { font-size: clamp(27px, 7vw, 42px); }
 }

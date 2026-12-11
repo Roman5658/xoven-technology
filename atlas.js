@@ -28,6 +28,11 @@
   const rnd=()=>((seed=16807*seed%2147483647)/2147483647);
   const cloud=Array.from({length:185},()=>({x:rnd(),y:rnd(),s:rnd(),l:rnd()}));
   let branch=null, aimed=null, goal=0, depth=0, focusFrame=-1, frames=[];
+  let wheelFlight=null;
+  const wheelLead=.83; // maximum unfinished travel, in atlas depth units
+  const wheelPause=170;
+  const forwardStops=[2.5,5.5,8.52,max];
+  const reverseStops=[6.5,3.5,.5,0];
   const core=atlas?.querySelector('.atlas-core');
   const coreWord=core?.querySelector('.oven-mark');
   let corePulseAt=-Infinity, corePulseHeat=0, corePulseSign=1;
@@ -202,11 +207,14 @@
     raf=0;
     const dt=last?Math.min(34,Math.max(1,now-last)):16;
     last=now;
-    const f=reduced.matches?1:1-Math.exp(-dt/295);
+    const wheelSpeed=wheelFlight?.speed??0;
+    const easeTime=wheelFlight?ease(96,61,wheelSpeed):295;
+    const rate=wheelFlight?ease(.00255,.0085,wheelSpeed):.00255;
+    const f=reduced.matches?1:1-Math.exp(-dt/easeTime);
     const p=reduced.matches?1:1-Math.exp(-dt/(dragging?48:111));
     const look=reduced.matches?1:1-Math.exp(-dt/160);
     const planned=(goal-depth)*f;
-    depth+=reduced.matches?planned:clamp(planned,-dt*.00255,dt*.00255);panX=ease(panX,nextPanX,p);panY=ease(panY,nextPanY,p);mapZoom=ease(mapZoom,nextZoom,reduced.matches?1:1-Math.exp(-dt/(pinch?47:115)));
+    depth+=reduced.matches?planned:clamp(planned,-dt*rate,dt*rate);panX=ease(panX,nextPanX,p);panY=ease(panY,nextPanY,p);mapZoom=ease(mapZoom,nextZoom,reduced.matches?1:1-Math.exp(-dt/(pinch?47:115)));
     lookX=ease(lookX,aimX,look);lookY=ease(lookY,aimY,look);
     const more=Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>.009||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
     if(!more){depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
@@ -244,7 +252,7 @@
   }
   function end(restoreFocus=false){
     const previous=branch;
-    branch=null;depth=goal=0;focusFrame=-1;
+    branch=null;depth=goal=0;focusFrame=-1;wheelFlight=null;
     routeX=routeY=0;routeDistance=1;
     frames=[];film.replaceChildren();
     controls.hidden=true;
@@ -257,7 +265,36 @@
   }
   function step(n){
     if(!branch)return;
+    wheelFlight=null;
     goal=clamp(goal+n,0,max);updateButtons();queue();
+  }
+  function steerWheel(amount,opening=false){
+    const now=performance.now(),sign=Math.sign(amount);
+    const previous=wheelFlight;
+    const gap=previous?clamp(now-previous.at,15,155):60;
+    const impulse=clamp(Math.abs(amount)*.0063,0,.57);
+    const speed=clamp(Math.abs(amount)/(gap*2.7),0,1);
+    // Discard the unfinished movement as soon as the user reverses. The new
+    // target must be on the new side of the current rendered position.
+    const continuing=previous?.sign===sign&&now-previous.at<wheelPause;
+    const remainder=continuing?Math.max(0,(goal-depth)*sign):0;
+    const lead=clamp(opening?Math.max(.45,impulse):remainder+impulse,0,wheelLead);
+    // A fast cluster of wheel events is one gesture. Hold the readable part
+    // of this shot at the end of the gesture; a fresh gesture can go farther.
+    const stop=continuing?previous.stop:(sign>0
+      ?forwardStops.find(value=>value>depth+.14)??max
+      :reverseStops.find(value=>value<depth-.14)??0);
+    goal=sign>0?clamp(depth+lead,depth,Math.max(depth,stop))
+      :clamp(depth-lead,Math.min(depth,stop),depth);
+    wheelFlight={at:now,sign,stop,speed:continuing?ease(previous.speed,speed,.68):speed};
+    updateButtons();queue();
+  }
+  function stopWheelFlight(){
+    if(!wheelFlight)return;
+    goal=depth;
+    wheelFlight=null;
+    updateButtons();
+    queue();
   }
   if(atlas&&stage&&nodes.length){
     atlas.hidden=false;
@@ -267,6 +304,7 @@
       if(wheelArmed===value)return;
       wheelArmed=value;
       atlas.classList.toggle('is-wheel-armed',value);
+      if(!value)stopWheelFlight();
     }
     function isMouseClick(e){return desktopPointer.matches&&(e.pointerType||pointerKind||'mouse')==='mouse'&&e.detail>0;}
     for(const node of nodes){
@@ -368,6 +406,7 @@
       if(!pinch||!Number.isFinite(ratio)||ratio<=0)return;
       if(pinch.branch){
         if(!branch)return;
+        wheelFlight=null;
         goal=clamp(pinch.goal+Math.log2(ratio)*3.1,0,max);
         updateButtons();
       }else if(!branch){
@@ -461,17 +500,17 @@
       }
       e.preventDefault();
       if(Math.abs(e.deltaY)<Math.abs(e.deltaX)||e.deltaY===0)return;
-      const increment=clamp(-delta(e,e.deltaY)*.0106,-1.7,1.7);
+      const movement=-delta(e,e.deltaY);
       if(!branch){
         if(pointsAtCore(e)){
-          sendCorePulse(increment);
+          sendCorePulse(clamp(movement*.0106,-1.7,1.7));
           return;
         }
-        if(increment>0){
+        if(movement>0){
           const id=findNearest(e.clientX,e.clientY,e.target);
-          if(id)select(id,Math.max(.7,increment));
+          if(id&&select(id,.45))steerWheel(movement,true);
         }
-      }else step(increment);
+      }else steerWheel(movement);
     },{passive:false});
     atlas.addEventListener('keydown',e=>{
       if(e.defaultPrevented||!branch||(e.target instanceof HTMLAnchorElement&&e.key!=='Escape'))return;
@@ -483,7 +522,7 @@
     controls.addEventListener('click',e=>{
       const b=e.target.closest('button');
       if(!b)return;
-      if(b.hasAttribute('data-reset')){goal=0;stage.focus({preventScroll:true});queue();}
+      if(b.hasAttribute('data-reset')){wheelFlight=null;goal=0;stage.focus({preventScroll:true});queue();}
       else if(b.dataset.step)step(Number(b.dataset.step)*1.7);
     });
     if('ResizeObserver' in window)new ResizeObserver(skySize).observe(stage);

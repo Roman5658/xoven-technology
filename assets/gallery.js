@@ -13,14 +13,18 @@
     pending = 0;
     if (reduce.matches || !nearby || document.hidden) return;
     const h = Math.max(innerHeight, 1);
-    // Measure the stable grid cell, never the translated card inside it.
+    const width = gallery.clientWidth;
+    const travel = Math.min(width * (width < 700 ? .52 : .46), 515);
+    // Read stable grid slots first; measure no transformed card.
     const rects = entries.map(entry => entry.getBoundingClientRect());
     rects.forEach(({top, bottom}, i) => {
-      const entering = smooth((h - top) / Math.min(h * .31, 235));
-      const staying = smooth(bottom / Math.min(h * .24, 170));
-      const lift = (1 - entering) * 29 - (1 - staying) * 19;
-      entries[i].style.setProperty('--gallery-alpha', (entering * staying).toFixed(3));
-      entries[i].style.setProperty('--gallery-lift', lift.toFixed(2) + 'px');
+      const entering = smooth((h * .98 - top) / Math.min(h * .42, 350));
+      const staying = smooth((bottom - h * .04) / Math.min(h * .38, 305));
+      const visible = Math.min(entering, staying);
+      const side = i % 2 === 0 ? -1 : 1;
+      entries[i].style.setProperty('--gallery-alpha', (visible ** 1.14).toFixed(3));
+      entries[i].style.setProperty('--gallery-travel', (side * travel * (1 - visible)).toFixed(2) + 'px');
+      entries[i].style.setProperty('--gallery-lift', ((1 - entering) * 21 - (1 - staying) * 21).toFixed(2) + 'px');
     });
     gallery.classList.add('is-scroll-reveal');
   }
