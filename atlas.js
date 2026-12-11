@@ -323,7 +323,7 @@
   }
   function animate(now){
     raf=0;
-    const dt=last?Math.min(34,Math.max(1,now-last)):16;
+    const dt=last?Math.min(coarsePointer.matches?140:34,Math.max(1,now-last)):16;
     last=now;
     const wheelSpeed=wheelFlight?.speed??0;
     const easeTime=wheelFlight?ease(89,56,wheelSpeed):mobileDrive?50:285;
@@ -693,7 +693,7 @@
         }else if(!branch&&single.control?.matches('[data-branch]')&&
           document.elementFromPoint(t.clientX,t.clientY)?.closest('[data-branch]')===single.control){
           cancel(e);
-          select(single.control.dataset.branch,1.35,true);
+          if(select(single.control.dataset.branch,1.35,true))mobileDrive=true;
         }
       }
       single=null;
@@ -862,14 +862,17 @@
     });
     fiberSurge.dataset.pulsePaths=String(cableGeometry.length);
   }
+  let lastWavePaint=-Infinity;
   function paintPageWaves(now){
     waveFrame=0;
     if(!fiberSurge||!waveInk||!pageWaves.length)return;
+    if(coarsePointer.matches&&now-lastWavePaint<30){waveFrame=requestAnimationFrame(paintPageWaves);return;}
+    lastWavePaint=now;
     const minimal=reduced.matches;
     visibleWaves=pageWaves.map(w=>({...w,radius:minimal?510:34+(now-w.at)*2.02}))
       .filter(w=>minimal?now-w.at<285:w.radius<w.limit+140);
     pageWaves=visibleWaves;
-    const screenW=innerWidth,screenH=innerHeight,scale=Math.min(devicePixelRatio||1,1.5);
+    const screenW=innerWidth,screenH=innerHeight,scale=Math.min(devicePixelRatio||1,coarsePointer.matches?1.1:1.5);
     if(canvasW!==screenW||canvasH!==screenH||canvasScale!==scale){
       canvasW=screenW;canvasH=screenH;canvasScale=scale;
       fiberSurge.width=Math.ceil(screenW*scale);fiberSurge.height=Math.ceil(screenH*scale);
@@ -905,7 +908,7 @@
           if(!used[i])continue;
           waveInk.globalAlpha=strengths[i]*(minimal?.38:1);
           waveInk.lineWidth=(path.thin?1.15:1.75)+i*.24;
-          waveInk.shadowBlur=minimal?0:4+i*1.1;
+          waveInk.shadowBlur=minimal||coarsePointer.matches?0:4+i*1.1;
           waveInk.stroke(layers[i]);
         }
       }
