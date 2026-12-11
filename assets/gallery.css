@@ -1,11 +1,15 @@
 /* One project per row. The passage advances only with normal document scroll. */
 .project-gallery {
   --passage-width: 930px;
+  /* Keep the content gutters, but paint right up to the viewport edges. */
+  --passage-bleed: max(var(--gutter), calc((100vw - 1390px) / 2));
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: clamp(42px, 8vh, 105px);
   margin-top: clamp(35px, 6vw, 82px);
+  margin-inline: calc(-1 * var(--passage-bleed));
+  padding-inline: var(--passage-bleed);
   padding-block: 8px 18px;
   overflow-x: clip;
 }

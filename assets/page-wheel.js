@@ -1,28 +1,31 @@
 (() => {
   const fine=matchMedia('(hover:hover) and (pointer:fine)');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  let frame=0,last=0,target=0,position=0,lastWritten=0,ramp=0;
+  let frame=0,last=0,target=0,position=0,lastWritten=0,velocity=0;
   function stop(){
     if(frame)cancelAnimationFrame(frame);
-    frame=0;last=0;ramp=0;
+    frame=0;last=0;velocity=0;
   }
   function paint(now){
     frame=0;
-    const dt=last?Math.min(37,Math.max(1,now-last)):16;
+    const dt=last?Math.min(26,Math.max(1,now-last)):16;
     last=now;
     // Trust native scrolling/anchors if something else moved the document.
     if(Math.abs(scrollY-lastWritten)>4){stop();return;}
     const amount=target-position;
     if(Math.abs(amount)<.6){
       window.scrollTo({top:target,behavior:'instant'});
-      lastWritten=scrollY;last=0;ramp=0;return;
+      lastWritten=scrollY;last=0;velocity=0;return;
     }
-    // Ease in the first two painted frames, then keep the same wheel distance.
-    // The short ramp softens the first coarse notch without stealing velocity
-    // from a continuing stream of notches.
-    const easeIn=.68+.32*Math.min(1,ramp/32);
-    ramp+=dt;
-    position+=amount*(1-Math.exp(-dt/48))*easeIn;
+    // A critically damped response starts softly and carries the current rate
+    // through consecutive wheel notches. The target still holds their exact distance.
+    const omega=.031;
+    const offset=-amount;
+    const impulse=velocity+omega*offset;
+    const decay=Math.exp(-omega*dt);
+    const advanced=(offset+impulse*dt)*decay;
+    velocity=(velocity-omega*impulse*dt)*decay;
+    position=(Math.sign(advanced)!==Math.sign(offset))?target:target+advanced;
     window.scrollTo({top:position,behavior:'instant'});
     lastWritten=scrollY;
     frame=requestAnimationFrame(paint);
@@ -39,17 +42,15 @@
     if(e.defaultPrevented){stop();return;} // the atlas owns this particular event
     if(!fine.matches||reduce.matches||!e.cancelable||e.ctrlKey||e.metaKey||e.shiftKey||!e.deltaY||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
     // High-resolution gestures are already paced by the OS. Smooth coarse wheel notches only.
-    if(!e.deltaMode&&(Math.abs(e.deltaY)<45||Math.abs(e.deltaY%1)>.001)){
-      if(!frame||Math.abs(e.deltaY)>5)stop();
-      return;
-    }
+    if(!frame&&!e.deltaMode&&(Math.abs(e.deltaY)<18||Math.abs(e.deltaY%1)>.001))return;
     if(innerScroll(e.target,e.deltaY)){stop();return;}
     const amount=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
     const bottom=Math.max(0,document.documentElement.scrollHeight-innerHeight);
     const y=scrollY;
-    if(!frame||Math.abs(y-lastWritten)>4){position=y;target=y;lastWritten=y;last=0;ramp=0;}
+    if(!frame||Math.abs(y-lastWritten)>4){position=y;target=y;lastWritten=y;last=0;velocity=0;}
     const next=Math.max(0,Math.min(bottom,target+amount));
     if(!frame&&next===y)return;
+    if(Math.sign(next-position)!==Math.sign(target-position))velocity=0;
     target=next;
     e.preventDefault();
     if(!frame)frame=requestAnimationFrame(paint);

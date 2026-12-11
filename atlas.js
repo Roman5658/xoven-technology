@@ -36,11 +36,17 @@
   const reverseStops=[6.5,3.5,.5,0];
   const core=atlas?.querySelector('.atlas-core');
   const coreWord=core?.querySelector('.oven-mark');
-  let corePulseAt=-Infinity, corePulseHeat=0, pagePulse=null;
+  let corePulseAt=-Infinity, corePulseHeat=0;
+  let pageWaves=[], visibleWaves=[], waveFrame=0, waveSerial=0;
   function pointsAtCore(e){
-    if(branch||!coreWord)return false;
-    const r=coreWord.getBoundingClientRect();
-    return e.clientX>=r.left-7&&e.clientX<=r.right+7&&e.clientY>=r.top-7&&e.clientY<=r.bottom+7;
+    if(!core||!coreWord||pendingRoute)return false;
+    if(branch&&Number(atlas.style.getPropertyValue('--map-opacity'))<.32)return false;
+    if(e.target instanceof Element&&e.target.closest('.atlas-core'))return true;
+    const r=core.getBoundingClientRect();
+    if(r.width<12||r.height<12)return false;
+    const dx=(e.clientX-r.left-r.width/2)/(r.width*.49+8);
+    const dy=(e.clientY-r.top-r.height/2)/(r.height*.49+8);
+    return dx*dx+dy*dy<=1;
   }
   const desktopPointer=matchMedia('(hover:hover) and (pointer:fine)');
   let wheelArmed=false, pointerKind='', routeDistance=1;
@@ -69,7 +75,7 @@
     return id;
   }
   function alternateAt(e){
-    if(!branch||pendingRoute)return null;
+    if(!branch||pendingRoute||pointsAtCore(e))return null;
     if(!retreating&&routePointer&&Math.hypot(e.clientX-routePointer.x,e.clientY-routePointer.y)<12)return null;
     let choice=null, best=Infinity;
     for(const node of nodes){
@@ -685,11 +691,12 @@
       e.preventDefault();
       if(Math.abs(e.deltaY)<Math.abs(e.deltaX)||e.deltaY===0)return;
       const movement=-delta(e,e.deltaY);
+      if(pointsAtCore(e)){
+        if(!branch)aim(null);else showAlternate(null);
+        sendCorePulse(clamp(movement*.0106,-1.7,1.7));
+        return;
+      }
       if(!branch){
-        if(pointsAtCore(e)){
-          sendCorePulse(clamp(movement*.0106,-1.7,1.7));
-          return;
-        }
         if(movement>0){
           const id=findNearest(e.clientX,e.clientY,e.target);
           if(id&&select(id,.45,false,{x:e.clientX,y:e.clientY}))steerWheel(movement,true);
@@ -770,38 +777,106 @@
     return {el,xAt,packets,extra:i*101};
   });
   const web=document.querySelector('.fiber-web');
-  // Apply the same traveling wave to the full page weave and both edge fibers.
+  // The pulse layer only paints viewport-sized cable segments. Even fast wheel input
+  // never rerasterizes the entire tall SVG or restarts waves already on the cables.
   const fiberSource=web?.closest('.page-fibers');
-  const fiberSurge=fiberSource?.cloneNode(true);
+  const fiberSurge=fiberSource?document.createElement('canvas'):null;
+  const waveInk=fiberSurge?.getContext('2d',{alpha:true});
+  let cableGeometry=[], cableDirty=true, canvasW=0,canvasH=0,canvasScale=1;
   if(fiberSurge){
-    fiberSurge.classList.add('page-fiber-surge');
-    fiberSurge.querySelectorAll('.fiber-stream').forEach(el=>el.remove());
+    fiberSurge.className='page-fiber-surge';
+    fiberSurge.setAttribute('aria-hidden','true');
     fiberSource.after(fiberSurge);
+    if('ResizeObserver' in window)new ResizeObserver(()=>{cableDirty=true;}).observe(fiberSource);
+    addEventListener('resize',()=>{cableDirty=true;},{passive:true});
   }
-  function paintPagePulse(now){
-    if(!fiberSurge||!pagePulse)return null;
-    const age=now-pagePulse.at;
-    const radius=60+age*2.15;
-    if((reduced.matches&&age>500)||radius>pagePulse.limit+285){
-      fiberSurge.classList.remove('is-running');
-      pagePulse=null;
-      return null;
+  function mapCables(){
+    cableDirty=false;
+    const paths=fiberSource.querySelectorAll('.wire-thread,.fiber-core,.fiber-return');
+    const pageX=scrollX,pageY=scrollY;
+    cableGeometry=[...paths].flatMap(path=>{
+      const matrix=path.getScreenCTM(),length=path.getTotalLength();
+      if(!matrix||!length)return [];
+      const ink=getComputedStyle(path);
+      const color=ink.getPropertyValue('--wire-ink').trim()||ink.getPropertyValue('--fiber-glow').trim()||'#cfeaff';
+      const steps=Math.ceil(clamp(length*Math.max(Math.hypot(matrix.a,matrix.b),Math.hypot(matrix.c,matrix.d))/13,80,540));
+      const points=Array.from({length:steps+1},(_,i)=>{
+        const local=path.getPointAtLength(i/steps*length);
+        const point=new DOMPoint(local.x,local.y).matrixTransform(matrix);
+        return [point.x+pageX,point.y+pageY];
+      });
+      const segments=[];
+      for(let i=1;i<points.length;i++){
+        const [ax,ay]=points[i-1],[bx,by]=points[i];
+        segments.push({ax,ay,bx,by,x:(ax+bx)/2,y:(ay+by)/2});
+      }
+      return [{color,segments,thin:path.classList.contains('fiber-return')}];
+    });
+    fiberSurge.dataset.pulsePaths=String(cableGeometry.length);
+  }
+  function paintPageWaves(now){
+    waveFrame=0;
+    if(!fiberSurge||!waveInk||!pageWaves.length)return;
+    const minimal=reduced.matches;
+    visibleWaves=pageWaves.map(w=>({...w,radius:minimal?510:34+(now-w.at)*2.02}))
+      .filter(w=>minimal?now-w.at<285:w.radius<w.limit+140);
+    pageWaves=visibleWaves;
+    const screenW=innerWidth,screenH=innerHeight,scale=Math.min(devicePixelRatio||1,1.5);
+    if(canvasW!==screenW||canvasH!==screenH||canvasScale!==scale){
+      canvasW=screenW;canvasH=screenH;canvasScale=scale;
+      fiberSurge.width=Math.ceil(screenW*scale);fiberSurge.height=Math.ceil(screenH*scale);
+      waveInk.setTransform(scale,0,0,scale,0,0);cableDirty=true;
     }
-    fiberSurge.classList.add('is-running');
-    fiberSurge.style.setProperty('--surge-radius',px(radius));
-    fiberSurge.style.setProperty('--surge-strength',unitless(Math.min(1,corePulseHeat)));
-    return reduced.matches?null:{...pagePulse,radius};
+    if(cableDirty&&pageWaves.length)mapCables();
+    waveInk.clearRect(0,0,screenW,screenH);
+    fiberSurge.classList.toggle('is-running',pageWaves.length>0);
+    fiberSurge.dataset.pulseWaves=String(pageWaves.length);
+    if(pageWaves.length){
+      fiberSurge.style.setProperty('--surge-radius',px(visibleWaves.at(-1).radius));
+      const left=scrollX,top=scrollY,bottom=top+screenH;
+      const strengths=[.19,.40,.65,.95];
+      for(const path of cableGeometry){
+        const layers=strengths.map(()=>new Path2D());
+        const used=strengths.map(()=>false);
+        for(const s of path.segments){
+          if(s.y<top-32||s.y>bottom+32)continue;
+          let intensity=0;
+          for(const pulse of visibleWaves){
+            const dx=s.x-pulse.x,dy=s.y-pulse.y;
+            const distance=Math.hypot(dx,dy);
+            intensity=Math.max(intensity,(1-smooth(Math.abs(distance-pulse.radius)/73))*pulse.strength);
+            if(intensity>.95)break;
+          }
+          if(intensity<.085)continue;
+          const i=Math.min(3,Math.floor(intensity*4));
+          layers[i].moveTo(s.ax-left,s.ay-top);layers[i].lineTo(s.bx-left,s.by-top);used[i]=true;
+        }
+        waveInk.strokeStyle=path.color;waveInk.shadowColor=path.color;
+        waveInk.lineCap='round';
+        for(let i=0;i<layers.length;i++){
+          if(!used[i])continue;
+          waveInk.globalAlpha=strengths[i]*(minimal?.38:1);
+          waveInk.lineWidth=(path.thin?1.15:1.75)+i*.24;
+          waveInk.shadowBlur=minimal?0:4+i*1.1;
+          waveInk.stroke(layers[i]);
+        }
+      }
+      waveInk.globalAlpha=1;
+    }
+    const age=now-corePulseAt;
+    core?.style.setProperty('--core-pulse',unitless(Math.max(0,1-age/290)*.43));
+    if(pageWaves.length)waveFrame=requestAnimationFrame(paintPageWaves);
   }
   let priorScroll=window.scrollY, scrollDirection=1, scrollPulseAt=performance.now();
-  function paintFibers(vh,now=performance.now()){
+  function paintFibers(vh,now=performance.now(),rectangles=null){
     const y=window.scrollY,diff=y-priorScroll;
     if(Math.abs(diff)>.05){scrollDirection=Math.sign(diff);scrollPulseAt=now;}
     priorScroll=y;
     const idle=Math.max(0,now-scrollPulseAt-200)*.028;
-    const surge=paintPagePulse(now);
+    const surges=reduced.matches?[]:visibleWaves;
     web?.style.setProperty('--wire-drive',unitless(-(y*.037+idle*.115)));
-    for(const f of fibers){
-      const bounds=f.el.getBoundingClientRect();
+    for(let i=0;i<fibers.length;i++){
+      const f=fibers[i], bounds=rectangles?rectangles[i]:f.el.getBoundingClientRect();
       if(bounds.bottom<0||bounds.top>vh||!bounds.width||!bounds.height)continue;
       const gx=96/bounds.width*(bounds.width<34?.88:1.04),gy=600/bounds.height;
       const spacing=bounds.width<34?155:208;
@@ -821,14 +896,20 @@
         const tx=f.xAt(ty);
         const alpha=smooth(local/90)*smooth((bounds.height-local)/90);
         const bx=clamp(x+(x>63?-1:1)*6.8*gx,13,83);
-        const near=surge?1-smooth(Math.abs(Math.hypot(bounds.left+x*bounds.width/96-surge.x,y+screen-surge.y)-surge.radius)/170):0;
+        let near=0;
+        for(const surge of surges){
+          const distance=Math.hypot(bounds.left+x*bounds.width/96-surge.x,y+screen-surge.y);
+          near=Math.max(near,1-smooth(Math.abs(distance-surge.radius)/84));
+          if(near>.97)break;
+        }
         group.classList.toggle('has-site-surge',near>.19);
         group.setAttribute('opacity',unitless(alpha*(.72+near*.28)));
         group.setAttribute('data-packet',String(k));
         trail.setAttribute('x1',x.toFixed(2));trail.setAttribute('y1',py.toFixed(2));
         trail.setAttribute('x2',tx.toFixed(2));trail.setAttribute('y2',ty.toFixed(2));
         dot.setAttribute('transform','translate('+x.toFixed(2)+' '+py.toFixed(2)+') scale('+gx.toFixed(3)+' '+gy.toFixed(3)+')');
-        bit.textContent=word[(k%word.length+word.length)%word.length];
+        const digit=word[(k%word.length+word.length)%word.length];
+        if(bit.textContent!==digit)bit.textContent=digit;
         bit.setAttribute('transform','translate('+bx.toFixed(2)+' '+py.toFixed(2)+') scale('+gx.toFixed(3)+' '+gy.toFixed(3)+')');
       }
     }
@@ -851,11 +932,6 @@
   function paintOrbits(now,baseOnly=false){
     if(branch&&!baseOnly)return;
     const staticMode=reduced.matches;
-    const burstP=clamp((now-corePulseAt)/1450,0,1);
-    const running=burstP<1;
-    const glow=running?Math.max(.15,1-burstP)*corePulseHeat:0;
-    core?.style.setProperty('--core-pulse',unitless(glow));
-    core?.style.setProperty('--core-wave',unitless(1+burstP*.78));
     for(const {node,line,hit,diode,burst,bits,i} of orbitParts){
       const xy=getComputedStyle(node), bx=parseFloat(xy.getPropertyValue('--x')), by=parseFloat(xy.getPropertyValue('--y'));
       const phase=now*.00018*(1+i*.047)+i*1.7;
@@ -866,8 +942,6 @@
       const path='M50 49L'+unitless(x)+' '+unitless(y);
       line.setAttribute('d',path);hit?.setAttribute('d',path);burst.setAttribute('d',path);
       burst.style.opacity='0';
-      burst.style.strokeDashoffset=unitless(-4-burstP*93);
-      bits.style.setProperty('--bit-visibility',running?'1':'.82');
       const k=(now/(30+i*3)+i*6)%100, along=staticMode?.5:.08+k*.0082;
       diode?.setAttribute('cx',unitless(ease(50,x,along)));diode?.setAttribute('cy',unitless(ease(49,y,along)));
       bits.setAttribute('x',unitless(ease(50,x,along)+.85));bits.setAttribute('y',unitless(ease(49,y,along)-.8));
@@ -878,28 +952,24 @@
   }
   function sendCorePulse(increment){
     const now=performance.now();
-    corePulseHeat=clamp(Math.abs(increment)*.44+.48,.53,1.18);
-    // Group a burst of wheel ticks into one wave, with its origin at Xoven in document space.
-    if(now-corePulseAt>390){
-      corePulseAt=now;
-      const r=core.getBoundingClientRect(), site=fiberSource?.getBoundingClientRect();
-      if(fiberSurge&&site&&!pagePulse){
-        const x=clamp(r.left+r.width/2,0,site.width),y=clamp(r.top+r.height/2+scrollY,0,site.height);
-        const limit=Math.hypot(Math.max(x,site.width-x),Math.max(y,site.height-y));
-        pagePulse={at:now,x,y,limit};
-        fiberSurge.style.setProperty('--surge-x',px(x));
-        fiberSurge.style.setProperty('--surge-y',px(y));
-      }
-    }
-    paintOrbits(now,true);
-    paintPagePulse(now);
-    if(reduced.matches)setTimeout(()=>{paintPagePulse(performance.now()); if(performance.now()-corePulseAt>=1450)paintOrbits(performance.now(),true);},1470);
+    corePulseAt=now;
+    corePulseHeat=clamp(Math.abs(increment)*.44+.63,.67,1);
+    const r=core.getBoundingClientRect(), site=fiberSource?.getBoundingClientRect();
+    if(!fiberSurge||!site)return;
+    const x=clamp(r.left+r.width/2,0,site.width),y=clamp(r.top+r.height/2+scrollY,0,site.height);
+    const limit=Math.hypot(Math.max(x,site.width-x),Math.max(y,site.height-y));
+    // Each wheel event launches a new wave; a later notch does not restart an older wave.
+    pageWaves.push({at:now,x,y,limit,strength:corePulseHeat});
+    if(pageWaves.length>28)pageWaves.shift(); // bounded for high-frequency trackpads
+    fiberSurge.dataset.pulseSerial=String(++waveSerial);
+    if(!waveFrame)waveFrame=requestAnimationFrame(paintPageWaves);
   }
   let pending=false;
   function paintScroll(){
     pending=false;
     if(reduced.matches){
       for(const seq of sequences){
+        seq.lastP=undefined;
         seq.el.style.setProperty('--sequence','1');
         seq.el.style.setProperty('--sequence-x','0px');
         seq.el.style.setProperty('--sequence-rise','0px');
@@ -908,21 +978,28 @@
       return;
     }
     const vh=innerHeight;
-    paintFibers(vh);
-    for(const seq of sequences){
-      const r=seq.el.getBoundingClientRect();
+    // Read every animated section before writing transforms/SVG properties.
+    const wireRects=fibers.map(f=>f.el.getBoundingClientRect());
+    const sequenceRects=sequences.map(seq=>seq.el.getBoundingClientRect());
+    const depthRect=depthSection?.getBoundingClientRect();
+    const effectRects=effects.map(el=>el.getBoundingClientRect());
+    paintFibers(vh,performance.now(),wireRects);
+    for(let i=0;i<sequences.length;i++){
+      const seq=sequences[i],r=sequenceRects[i];
       const p=Math.min(smooth((vh-r.top)/(vh*.43)),smooth(r.bottom/(vh*.45)));
+      if(seq.lastP===p)continue;
+      seq.lastP=p;
       seq.el.style.setProperty('--sequence',unitless(p));
       seq.el.style.setProperty('--sequence-x',px((p-.5)*Math.min(r.width*.75,710)));
       seq.el.style.setProperty('--sequence-rise',px((1-p)*42));
       for(const {shape,length} of seq.paths)shape.style.strokeDashoffset=String(length*(1-p));
     }
-    if(depthSection){
-      const rect=depthSection.getBoundingClientRect();
+    if(depthRect){
+      const rect=depthRect;
       depthSection.style.setProperty('--depth',unitless(clamp((vh*.65-rect.top)/(vh+rect.height),0,1)));
     }
-    for(const el of effects){
-      const r=el.getBoundingClientRect();
+    for(let i=0;i<effects.length;i++){
+      const el=effects[i],r=effectRects[i];
       const appliedY=parseFloat(el.style.getPropertyValue('--scroll-y'))||0;
       const entering=smooth((vh-r.top+appliedY)/(vh*.28));
       const leaving=smooth((r.bottom-appliedY)/(vh*.22));
@@ -941,7 +1018,7 @@
     if(document.hidden||reduced.matches)return;
     const now=performance.now();
     if(atlasOnscreen&&!branch&&!dragging&&!pinch)paintOrbits(now);
-    if(now-scrollPulseAt>200||pagePulse)paintFibers(innerHeight,now);
+    if(now-scrollPulseAt>200||pageWaves.length)paintFibers(innerHeight,now);
   },49);
   function refreshMotion(){paintOrbits(performance.now(),true);onScroll();}
   reduced.addEventListener?.('change',refreshMotion);
