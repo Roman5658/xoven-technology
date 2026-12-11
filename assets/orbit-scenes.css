@@ -136,3 +136,9 @@
 .vr-module-side{--phase:.36;--dx:25%;--dy:1%;--turn:15deg;clip-path:polygon(75% 25%,100% 22%,100% 86%,75% 74%,73% 55%)}
 .atlas-film .vr-module-whole{opacity:var(--union);transform:none}
 @media(max-width:730px){.vr-assembly-rig{width:93%}.atlas-film .dji-rig{width:90%}}
+.atlas .branch.is-route-preview .atlas-planet{
+ filter:brightness(1.7) drop-shadow(0 0 15px var(--tone));
+}
+.atlas .orbit-line.is-route-preview{
+ opacity:1;stroke-width:.31;filter:drop-shadow(0 0 1px var(--tone));
+}

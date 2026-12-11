@@ -28,7 +28,7 @@
   const rnd=()=>((seed=16807*seed%2147483647)/2147483647);
   const cloud=Array.from({length:185},()=>({x:rnd(),y:rnd(),s:rnd(),l:rnd()}));
   let branch=null, aimed=null, goal=0, depth=0, focusFrame=-1, frames=[];
-  let wheelFlight=null;
+  let wheelFlight=null, retreating=false, alternate=null, pendingRoute=null;
   const wheelLead=.83; // maximum unfinished travel, in atlas depth units
   const wheelPause=170;
   const forwardStops=[2.5,5.5,8.52,max];
@@ -66,6 +66,37 @@
       if(d<min){min=d;id=node.dataset.branch;}
     }
     return id;
+  }
+  function alternateAt(e){
+    if(!branch||!retreating||pendingRoute)return null;
+    let choice=null, best=Infinity;
+    for(const node of nodes){
+      const id=node.dataset.branch;
+      if(id===branch)continue;
+      const r=node.querySelector('.atlas-planet').getBoundingClientRect();
+      if(r.width<10||r.height<10)continue;
+      const distance=Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2);
+      const label=node.querySelector('span')?.getBoundingClientRect();
+      const onLabel=label&&e.clientX>=label.left-3&&e.clientX<=label.right+3
+        &&e.clientY>=label.top-3&&e.clientY<=label.bottom+3;
+      const radius=depth<3.25?Math.max(28,r.width*.68+12):r.width*.56;
+      if((distance<=radius||onLabel)&&distance<best){best=distance;choice=id;}
+    }
+    return choice;
+  }
+  function showAlternate(id){
+    if(alternate===id)return;
+    alternate=id;
+    nodes.forEach(node=>node.classList.toggle('is-route-preview',node.dataset.branch===id));
+    lines.forEach(line=>line.classList.toggle('is-route-preview',line.dataset.route===id));
+    queue();
+  }
+  function turnToward(id,amount){
+    pendingRoute={id,amount};
+    goal=0;
+    wheelFlight=null;
+    showAlternate(id);
+    queue();
   }
   function skySize(){
     if(!stage)return;
@@ -143,7 +174,7 @@
     atlas.style.setProperty('--approach-x',px(reduced.matches?0:-routeX*change*(1+change*.53)));
     atlas.style.setProperty('--approach-y',px(reduced.matches?0:-routeY*change*(1+change*.53)));
     atlas.style.setProperty('--map-scale',unitless(reduced.matches?mapZoom:scale));
-    atlas.style.setProperty('--map-opacity',unitless(reduced.matches?(branch?.14:1):1-change*.89));
+    atlas.style.setProperty('--map-opacity',unitless(reduced.matches?(branch?.14:1):Math.max(alternate?.42:retreating?.25:.11,1-change*.89)));
     atlas.style.setProperty('--story-opacity',unitless(reduced.matches?(branch?1:0):smooth(depth/(.78*routeDistance))));
     atlas.style.setProperty('--flare-x',px(sceneW*.5+routeX*(1-change)*.58+lookX*.13));
     atlas.style.setProperty('--flare-y',px(sceneH*.49+routeY*(1-change)*.58+lookY*.13));
@@ -208,8 +239,8 @@
     const dt=last?Math.min(34,Math.max(1,now-last)):16;
     last=now;
     const wheelSpeed=wheelFlight?.speed??0;
-    const easeTime=wheelFlight?ease(96,61,wheelSpeed):295;
-    const rate=wheelFlight?ease(.00255,.0085,wheelSpeed):.00255;
+    const easeTime=pendingRoute?64:wheelFlight?ease(96,61,wheelSpeed):295;
+    const rate=pendingRoute ? .012 : wheelFlight?ease(.00255,.0085,wheelSpeed):.00255;
     const f=reduced.matches?1:1-Math.exp(-dt/easeTime);
     const p=reduced.matches?1:1-Math.exp(-dt/(dragging?48:111));
     const look=reduced.matches?1:1-Math.exp(-dt/160);
@@ -219,7 +250,9 @@
     const more=Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>.009||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
     if(!more){depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
     if(branch&&goal===0&&depth<.045){
-      end(film.contains(document.activeElement)||controls.contains(document.activeElement));
+      const next=pendingRoute;
+      end(!next&&(film.contains(document.activeElement)||controls.contains(document.activeElement)));
+      if(next&&select(next.id,.45))steerWheel(next.amount,true);
     }
     drawScene();
     if(more)queue();
@@ -252,7 +285,7 @@
   }
   function end(restoreFocus=false){
     const previous=branch;
-    branch=null;depth=goal=0;focusFrame=-1;wheelFlight=null;
+    branch=null;depth=goal=0;focusFrame=-1;wheelFlight=null;pendingRoute=null;retreating=false;showAlternate(null);
     routeX=routeY=0;routeDistance=1;
     frames=[];film.replaceChildren();
     controls.hidden=true;
@@ -290,9 +323,12 @@
     updateButtons();queue();
   }
   function stopWheelFlight(){
-    if(!wheelFlight)return;
+    if(!wheelFlight&&!pendingRoute)return;
     goal=depth;
     wheelFlight=null;
+    pendingRoute=null;
+    retreating=false;
+    showAlternate(null);
     updateButtons();
     queue();
   }
@@ -346,6 +382,8 @@
         const dx=ev.clientX-touch.x,dy=ev.clientY-touch.y;
         if(Math.abs(dy)>27&&Math.abs(dy)>Math.abs(dx)){touch=null;return;}
         if(Math.abs(dx)>39&&Math.abs(dx)>Math.abs(dy)*1.3){touch.moved=true;step(dx<0?1.7:-1.7);}
+      } else if(branch&&retreating&&ev.pointerType==='mouse'&&wheelArmed&&!pendingRoute){
+        showAlternate(alternateAt(ev));
       } else if(!branch&&ev.pointerType==='mouse'){
         const r=stage.getBoundingClientRect();
         aimX=clamp(ev.clientX-r.left-r.width/2,-90,90);
@@ -510,7 +548,24 @@
           const id=findNearest(e.clientX,e.clientY,e.target);
           if(id&&select(id,.45))steerWheel(movement,true);
         }
-      }else steerWheel(movement);
+      }else if(movement<0){
+        pendingRoute=null;
+        if(!retreating){
+          retreating=true;
+          showAlternate(alternateAt(e));
+        }
+        steerWheel(movement);
+      }else if(pendingRoute){
+        pendingRoute.amount=Math.max(pendingRoute.amount,movement);
+      }else{
+        const id=alternateAt(e);
+        if(id)turnToward(id,movement);
+        else{
+          retreating=false;
+          showAlternate(null);
+          steerWheel(movement);
+        }
+      }
     },{passive:false});
     atlas.addEventListener('keydown',e=>{
       if(e.defaultPrevented||!branch||(e.target instanceof HTMLAnchorElement&&e.key!=='Escape'))return;

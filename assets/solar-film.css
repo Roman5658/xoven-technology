@@ -1,0 +1,75 @@
+/* Fictional environmental-observation flight, sculpted as reversible atlas layers. */
+.atlas-film .solar-concept{--t:clamp(0,var(--scene-progress,1),1);display:grid;place-items:center;isolation:isolate}
+.solar-assembly-grid{position:absolute;inset:10% 3% 12%;background:
+ repeating-linear-gradient(90deg,transparent 0 49px,#ffd99824 50px 51px),
+ repeating-linear-gradient(0deg,transparent 0 49px,#ffd99824 50px 51px);
+ transform:perspective(640px) rotateX(29deg);opacity:calc(.56 - var(--t)*.32);
+ mask-image:radial-gradient(ellipse at 51% 49%,#000 0%,#0008 33%,transparent 71%);pointer-events:none}
+.solar-assembly-rig{
+ position:relative;width:min(95%,960px);aspect-ratio:var(--solar-ratio,3/2);
+ transform:perspective(950px) rotateX(calc(8deg - var(--t)*9deg)) rotateZ(calc(-4deg + var(--t)*4deg)) scale(calc(.97 + var(--t)*.09));
+}
+.solar-assembly-rig .solar-part,.solar-assembly-rig .solar-finish{width:100%;height:100%;position:absolute;inset:0;object-fit:fill;display:block}
+.solar-part{
+ --close:clamp(0,calc((var(--t) - var(--delay,0))*3.05),1);
+ --away:calc(1 - var(--close));
+ --assembled:clamp(0,calc((var(--t) - .73)*8),1);
+ opacity:calc(1 - var(--assembled));
+ transform:translate(calc(var(--dx,0%)*var(--away)),calc(var(--dy,0%)*var(--away))) rotate(calc(var(--turn,0deg)*var(--away)));
+}
+.solar-assembly-rig .solar-finish{opacity:clamp(0,calc((var(--t) - .73)*8),1);filter:drop-shadow(0 10px 24px #070d27a0)}
+.solar-part:is(.wing-port,.wing-starboard){filter:grayscale(.95) brightness(1.33) contrast(.79)}
+.solar-part:is(.cells-port,.cells-starboard){
+ opacity:calc(clamp(.15,var(--close),1) * (1 - var(--assembled)));
+ filter:drop-shadow(0 0 calc(10px * var(--away)) #f5d894aa);
+}
+.solar-sensor-label,.solar-concept .solar-photo-source{position:absolute;z-index:7;color:#ffdea6;font:700 clamp(8px,1vw,12px)/1.28 var(--mono);letter-spacing:.07em;
+ text-shadow:0 2px 6px #000;background:none;pointer-events:none}
+.solar-sensor-label{top:12%;right:5%;display:flex;align-items:center;gap:6px;max-width:65%;text-align:right}
+.solar-sensor-label::before{content:"";width:6px;height:6px;border-radius:100%;background:#ffcf74;box-shadow:0 0 12px #fff0a3;display:block}
+.solar-concept .solar-photo-source{bottom:4%;left:5%;text-decoration:underline;pointer-events:auto}
+.solar-rescue-view{
+ position:absolute;inset:0;width:100%;height:100%;display:block;transform:scale(calc(.96 + var(--t)*.15));
+ mask-image:radial-gradient(ellipse at 49% 53%,#000 14%,#000e 45%,#0006 67%,transparent 84%);
+}
+.solar-rescue-view .smoke-photo{opacity:.83;filter:brightness(.91) saturate(.83)}
+.solar-detect-grid{stroke:#edf9ff2b;stroke-width:1;pointer-events:none}
+.solar-detect-box{
+ opacity:clamp(0,calc((var(--t) - .22)*3.3),1);
+ transform-origin:218px 195px;
+ transform:translateY(54px) scale(calc(1.62 - clamp(0,calc((var(--t) - .21)*2.65),1)*.62));
+}
+.solar-detect-box .square{fill:#ffb2570c;stroke:#ffd389ad;stroke-width:2;stroke-dasharray:6 4}
+.solar-detect-box .corners{fill:none;stroke:#ffd58b;stroke-width:5;stroke-linecap:square;filter:drop-shadow(0 0 8px #ff8e69bc)}
+.solar-detect-box .cross{fill:none;stroke:#ffd58b88;stroke-width:2}
+.solar-detect-box .scan{
+ stroke:#ffe5a7;stroke-width:1.75;filter:drop-shadow(0 0 6px #ffce7edc);
+ transform:translateY(calc(-79px + clamp(0,calc((var(--t) - .25)*2.18),1)*158px));opacity:calc(.9 - var(--t)*.38);
+}
+.solar-signal-line{
+ opacity:clamp(0,calc((var(--t) - .66)*5.5),1);transform:translateY(54px);fill:none;stroke:#ffd88d;
+ stroke-width:2;stroke-dasharray:5 6;stroke-linecap:round;
+}
+.solar-flyby{
+ position:absolute;z-index:4;width:min(62%,610px);aspect-ratio:var(--solar-ratio,3/2);height:auto;object-fit:contain;inset:16% auto auto 47%;
+ transform:translate(calc(-25% - var(--t)*67%),calc(7% - var(--t)*17%)) rotate(calc(-16deg + var(--t)*25deg)) scale(calc(1.09 - var(--t)*.72));
+ filter:drop-shadow(0 12px 16px #0e15347d);
+}
+.solar-dispatch-preview{
+ position:absolute;z-index:5;right:5%;bottom:16%;width:min(43%,350px);
+ display:grid;gap:5px;border-left:1px solid #ffd58b;background:linear-gradient(90deg,#271e31e3,transparent);
+ color:#fff1d2;padding:8px 10px;opacity:clamp(0,calc((var(--t) - .64)*6.5),1);
+ transform:translateX(calc((1 - var(--t))*34px));
+}
+.solar-dispatch-preview strong{font:650 clamp(11px,1.8vw,20px)/1.13 var(--sans,system-ui)}
+.solar-dispatch-preview span,.solar-dispatch-preview code{font:650 clamp(7px,1vw,10px)/1.1 var(--mono);letter-spacing:.045em}
+@media(max-width:730px){.solar-assembly-rig{width:93%}.solar-flyby{width:58%;top:24%}.solar-rescue-view{transform:scale(calc(1.07 + var(--t)*.12));}.solar-dispatch-preview{width:55%;bottom:11%;right:2%}.solar-sensor-label{top:7%}}
+@media(prefers-reduced-motion:reduce){.atlas-film .solar-concept{--t:1}}
+.solar-part.tail{--delay:.09;--dx:7%;--dy:-19%;--turn:14deg;clip-path:polygon(40% 27%,60% 27%,60% 40%,52% 43.5%,48% 43.5%,40% 40%)}
+.solar-part.center{--delay:.05;--dx:0%;--dy:16%;--turn:-10deg;clip-path:polygon(49.2% 38.8%,51.1% 38.8%,52% 69%,47.8% 69%)}
+.solar-part.wing-port{--delay:.13;--dx:-19%;--dy:-6%;--turn:-12deg;clip-path:polygon(0 41%,9% 44%,48.8% 48.7%,49.1% 56.3%,2.2% 56.3%,0 53%)}
+.solar-part.wing-starboard{--delay:.205;--dx:20%;--dy:4%;--turn:13deg;clip-path:polygon(51.2% 48.7%,91% 43.5%,100% 41%,100% 53%,96% 56.3%,51.1% 56.3%)}
+.solar-part.pod-port{--delay:.33;--dx:-16%;--dy:19%;--turn:9deg;clip-path:polygon(38.3% 52.3%,41.5% 52.3%,42.8% 60.5%,37.1% 61%)}
+.solar-part.pod-starboard{--delay:.36;--dx:17%;--dy:19%;--turn:-12deg;clip-path:polygon(58.4% 52.3%,61.3% 52.3%,62.4% 61.2%,57.2% 60.5%)}
+.solar-part.cells-port{--delay:.43;--dx:-10%;--dy:-21%;--turn:9deg;clip-path:polygon(4.1% 50.2%,48.8% 50.3%,48.8% 54.45%,5.5% 53.1%);}
+.solar-part.cells-starboard{--delay:.48;--dx:10%;--dy:-24%;--turn:-10deg;clip-path:polygon(51.2% 50.35%,96.1% 50.25%,94.1% 53.2%,51.2% 54.45%);}
