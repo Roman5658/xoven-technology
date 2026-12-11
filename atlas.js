@@ -28,6 +28,14 @@
   const rnd=()=>((seed=16807*seed%2147483647)/2147483647);
   const cloud=Array.from({length:185},()=>({x:rnd(),y:rnd(),s:rnd(),l:rnd()}));
   let branch=null, aimed=null, goal=0, depth=0, focusFrame=-1, frames=[];
+  const core=atlas?.querySelector('.atlas-core');
+  const coreWord=core?.querySelector('.oven-mark');
+  let corePulseAt=-Infinity, corePulseHeat=0, corePulseSign=1;
+  function pointsAtCore(e){
+    if(branch||!coreWord)return false;
+    const r=coreWord.getBoundingClientRect();
+    return e.clientX>=r.left-7&&e.clientX<=r.right+7&&e.clientY>=r.top-7&&e.clientY<=r.bottom+7;
+  }
   const desktopPointer=matchMedia('(hover:hover) and (pointer:fine)');
   let wheelArmed=false, pointerKind='', routeDistance=1;
   let panX=0,panY=0,nextPanX=0,nextPanY=0,mapZoom=1,nextZoom=1,aimX=0,aimY=0,lookX=0,lookY=0,routeX=0,routeY=0;
@@ -130,7 +138,7 @@
     atlas.style.setProperty('--approach-x',px(reduced.matches?0:-routeX*change*(1+change*.53)));
     atlas.style.setProperty('--approach-y',px(reduced.matches?0:-routeY*change*(1+change*.53)));
     atlas.style.setProperty('--map-scale',unitless(reduced.matches?mapZoom:scale));
-    atlas.style.setProperty('--map-opacity',unitless(reduced.matches?(branch?0:1):1-change));
+    atlas.style.setProperty('--map-opacity',unitless(reduced.matches?(branch?.14:1):1-change*.89));
     atlas.style.setProperty('--story-opacity',unitless(reduced.matches?(branch?1:0):smooth(depth/(.78*routeDistance))));
     atlas.style.setProperty('--flare-x',px(sceneW*.5+routeX*(1-change)*.58+lookX*.13));
     atlas.style.setProperty('--flare-y',px(sceneH*.49+routeY*(1-change)*.58+lookY*.13));
@@ -304,7 +312,7 @@
         const r=stage.getBoundingClientRect();
         aimX=clamp(ev.clientX-r.left-r.width/2,-90,90);
         aimY=clamp(ev.clientY-r.top-r.height/2,-85,85);
-        aim(findNearest(ev.clientX,ev.clientY,ev.target));queue();
+        aim(pointsAtCore(ev)?null:findNearest(ev.clientX,ev.clientY,ev.target));queue();
       }
     });
     stage.addEventListener('pointerdown',ev=>{
@@ -455,6 +463,10 @@
       if(Math.abs(e.deltaY)<Math.abs(e.deltaX)||e.deltaY===0)return;
       const increment=clamp(-delta(e,e.deltaY)*.0106,-1.7,1.7);
       if(!branch){
+        if(pointsAtCore(e)){
+          sendCorePulse(increment);
+          return;
+        }
         if(increment>0){
           const id=findNearest(e.clientX,e.clientY,e.target);
           if(id)select(id,Math.max(.7,increment));
@@ -479,63 +491,8 @@
     reduced.addEventListener?.('change',()=>queue());
     skySize();
   }
-  const rail=document.querySelector('.rail');
-  if(rail){
-    const cards=[...rail.querySelectorAll('.card')];
-    let artFrame=0;
-    function artProximity(){
-      artFrame=0;
-      if(reduced.matches)return;
-      const view=rail.getBoundingClientRect();
-      // Keep focus on the first fully visible card until its replacement moves in.
-      const focusX=view.left+Math.min(view.width*.43,cards[0]?.getBoundingClientRect().width*.65||view.width*.43);
-      for(const card of cards){
-        const r=card.getBoundingClientRect();
-        const d=(r.left+r.width*.5-focusX)/Math.max(r.width,view.width*.59);
-        const focus=1-smooth(Math.abs(d));
-        card.style.setProperty('--rail-focus',unitless(focus));
-        card.style.setProperty('--rail-zoom',unitless(1+focus*.13));
-        card.style.setProperty('--rail-shift',px(clamp(d,-1,1)*-13));
-      }
-    }
-    function queueArt(){if(!artFrame)artFrame=requestAnimationFrame(artProximity);}
-    rail.addEventListener('scroll',queueArt,{passive:true});
-    addEventListener('resize',queueArt,{passive:true});
-    reduced.addEventListener?.('change',queueArt);
-    queueArt();
-    let target=0,current=0,frame=0,last=0;
-    function scrollFrame(now){
-      frame=0;
-      const dt=last?clamp(now-last,1,35):16;last=now;
-      const diff=target-current;
-      if(reduced.matches||Math.abs(diff)<.45){current=target;last=0;}
-      else current+=clamp(diff*(1-Math.exp(-dt/151)),-dt*1.35,dt*1.35);
-      rail.scrollLeft=current;
-      if(last)frame=requestAnimationFrame(scrollFrame);
-    }
-    rail.addEventListener('wheel',e=>{
-      if(e.ctrlKey||e.metaKey||e.shiftKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
-      const d=delta(e,e.deltaY),limit=Math.max(0,rail.scrollWidth-rail.clientWidth);
-      if(!d||!limit)return;
-      if(!frame){current=rail.scrollLeft;target=current;}
-      if((d<0&&current<=.6&&target<=.6)||(d>0&&current>=limit-1&&target>=limit-1))return;
-      e.preventDefault();
-      rail.classList.add('is-wheeling');
-      target=clamp(target+Math.sign(d)*Math.min(220,Math.abs(d)*1.05),0,limit);
-      if(!frame)frame=requestAnimationFrame(scrollFrame);
-    },{passive:false});
-    function stopWheel(){
-      if(frame)cancelAnimationFrame(frame);
-      frame=0;last=0;
-      rail.classList.remove('is-wheeling');
-    }
-    rail.addEventListener('pointerleave',()=>{if(!frame)rail.classList.remove('is-wheeling');});
-    rail.addEventListener('pointerdown',stopWheel,{passive:true});
-    document.querySelectorAll('.rail-tools button').forEach(button=>button.addEventListener('click',stopWheel,{capture:true}));
-    addEventListener('resize',stopWheel,{passive:true});
-  }
   const depthSection=document.querySelector('.depth');
-  const effects=[...document.querySelectorAll('.split,.rail-tools,.steps li,.closing,.contact-copy,.contact-signal,.depth-content,.method>h2,.scroll-trace')];
+  const effects=[...document.querySelectorAll('.split,.steps li,.closing,.contact-copy,.contact-signal,.depth-content,.method>h2,.scroll-trace')];
   effects.forEach(el=>{el.classList.remove('reveal','go');el.classList.add('scroll-fx');});
   const sequences=[...document.querySelectorAll('.scroll-sequence')].map(el=>({
     el,paths:[...el.querySelectorAll('.seq-path :is(path,ellipse)')].map(shape=>{
@@ -615,16 +572,25 @@
     if(!line)return null;
     const hit=line.nextElementSibling;
     const diode=hit?.nextElementSibling;
+    const burst=document.createElementNS(svgNS,'path');
+    burst.setAttribute('class','orbit-light-burst');
+    burst.setAttribute('pathLength','100');
+    burst.style.setProperty('--tone',node.style.getPropertyValue('--tone'));
     const bits=document.createElementNS(svgNS,'text');
     bits.setAttribute('class','orbit-binary');
     bits.style.setProperty('--tone',node.style.getPropertyValue('--tone'));
-    line.parentElement.append(bits);
-    return {node,line,hit,diode,bits,i};
+    line.parentElement.append(burst,bits);
+    return {node,line,hit,diode,burst,bits,i};
   }).filter(Boolean);
   function paintOrbits(now,baseOnly=false){
     if(branch&&!baseOnly)return;
     const staticMode=reduced.matches;
-    for(const {node,line,hit,diode,bits,i} of orbitParts){
+    const burstP=clamp((now-corePulseAt)/1450,0,1);
+    const running=burstP<1;
+    const glow=running?Math.max(.15,1-burstP)*corePulseHeat:0;
+    core?.style.setProperty('--core-pulse',unitless(glow));
+    core?.style.setProperty('--core-wave',unitless(1+burstP*.78));
+    for(const {node,line,hit,diode,burst,bits,i} of orbitParts){
       const xy=getComputedStyle(node), bx=parseFloat(xy.getPropertyValue('--x')), by=parseFloat(xy.getPropertyValue('--y'));
       const phase=now*.00018*(1+i*.047)+i*1.7;
       const rx=bx-50,ry=by-49;
@@ -632,12 +598,26 @@
       const y=by+(staticMode?0:ry*(Math.cos(phase)-1)*.019+rx*Math.sin(phase)*.114);
       node.style.setProperty('--orbit-x',unitless(x)+'%');node.style.setProperty('--orbit-y',unitless(y)+'%');
       const path='M50 49L'+unitless(x)+' '+unitless(y);
-      line.setAttribute('d',path);hit?.setAttribute('d',path);
-      const k=(now/(30+i*3)+i*6)%100, along=staticMode?.5:.08+k*.0082;
+      line.setAttribute('d',path);hit?.setAttribute('d',path);burst.setAttribute('d',path);
+      burst.style.opacity=staticMode||!running?'0':unitless(Math.min(1,corePulseHeat)*(1-smooth((burstP-.74)/.26)));
+      burst.style.strokeDashoffset=unitless(-4-burstP*93);
+      bits.style.setProperty('--bit-visibility',running?'1':'.82');
+      const k=(now/(30+i*3)+i*6)%100, along=staticMode?.5:(running?.06+burstP*.89:.08+k*.0082);
       diode?.setAttribute('cx',unitless(ease(50,x,along)));diode?.setAttribute('cy',unitless(ease(49,y,along)));
       bits.setAttribute('x',unitless(ease(50,x,along)+.85));bits.setAttribute('y',unitless(ease(49,y,along)-.8));
-      bits.textContent=staticMode?'':word.slice(Math.floor(k/4)%28,Math.floor(k/4)%28+5);
+      const letter=running?Math.floor(burstP*12+i*4+33)%28:Math.floor(k/4)%28;
+      const signal=word.slice(letter,letter+5);
+      bits.textContent=staticMode?'':(running&&corePulseSign<0?[...signal].reverse().join(''):signal);
     }
+  }
+  function sendCorePulse(increment){
+    const now=performance.now();
+    corePulseHeat=clamp(Math.abs(increment)*.44+.48,.53,1.18);
+    corePulseSign=Math.sign(increment);
+    // Group one trackpad tick train into one outward signal, rather than restart every event.
+    if(now-corePulseAt>390)corePulseAt=now;
+    paintOrbits(now,true);
+    if(reduced.matches)setTimeout(()=>{if(performance.now()-corePulseAt>=1450)paintOrbits(performance.now(),true);},1470);
   }
   let pending=false;
   function paintScroll(){

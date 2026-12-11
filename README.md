@@ -11,3 +11,7 @@ emergency screens are visual concepts, not live feeds or dispatch integrations.
 The Timeax captures show the actual application with fictional demo data.
 VR, Bluetooth discovery and office scenes are generated concept imagery.
 Drone photographs and reuse terms: [credits](assets/drone-photo-credits.html).
+
+One click enables the atlas mouse wheel; another restores page scrolling.
+When the atlas is active, wheel input over the central Xoven mark lights its
+branches. The project gallery below always follows the page's vertical scroll.

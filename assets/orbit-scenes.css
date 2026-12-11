@@ -1,0 +1,106 @@
+/* The atlas is the scenery. Objects sit in the same space instead of in a player. */
+.atlas-film .story-frame:has(.cinema){
+ width:min(86%,1140px);max-width:95%;border:0;border-radius:0;background:none;
+ box-shadow:none;overflow:visible;grid-template-rows:auto minmax(0,1fr) auto;gap:3px;
+}
+.atlas-film .story-frame:has(.cinema) .scene-screen{
+ height:clamp(195px,48svh,575px);background:none;overflow:visible;isolation:auto;border:0;
+}
+.atlas-film .story-frame:has(.cinema) .frame-head{
+ justify-self:start;justify-content:flex-start;gap:12px;background:none;border:0;
+ padding:0 6px;color:var(--tone);font-size:clamp(8px,1vw,11px);text-shadow:0 2px 6px #000;
+}
+.atlas-film .story-frame:has(.cinema) .frame-head span:first-child{padding-left:12px;position:relative}
+.atlas-film .story-frame:has(.cinema) .frame-head span:first-child::before{
+ content:"";position:absolute;left:1px;top:3px;width:5px;height:5px;border-radius:50%;
+ background:currentColor;box-shadow:0 0 12px currentColor;
+}
+.atlas-film .story-frame:has(.cinema) .frame-caption{
+ justify-self:start;max-width:min(91%,710px);background:none;border:0;padding:0 7px 7px;
+ transform:translateY(calc(var(--shot-shutter,0) * 7px));
+}
+.atlas-film .frame-caption h3{margin:0 0 5px;text-shadow:0 2px 5px #040612,0 1px 25px #050512;font-size:clamp(21px,3vw,39px)}
+.atlas-film .frame-caption p{color:#ebe7f6;text-shadow:0 1px 4px #01020a,0 2px 12px #080718;max-width:55ch}
+.atlas-film .story-frame:has(.cinema) .scene-screen::before,.atlas-film .story-frame:has(.cinema) .scene-screen::after,
+.atlas-film .cinema::after,.atlas-film .drone-cinema::after{display:none}
+.atlas-film .cinema,.atlas-film .drone-cinema{background:none;overflow:visible}
+.atlas-film .cinema{opacity:calc(1 - var(--shot-shutter,0) * .96)}
+.atlas-film .drone-cinema.is-solar-dock .d-base-cover{display:none}
+.atlas-film .drone-cinema.is-solar-dock .d-wing-stage{
+ border:0;background:none;box-shadow:none;width:min(89cqw,181cqh);aspect-ratio:795/425;
+}
+.atlas-film .d-wing-base,.atlas-film .dji-photo{
+ filter:url(#xoven-remove-blue) drop-shadow(0 10px 24px #02061baf);
+}
+.atlas-film .dji-rig{width:min(94%,960px);transform:translateX(-6%) scale(calc(.95 + var(--scene-progress)*.10))}
+.atlas-film .dji-assembly .dji-photo{filter:url(#xoven-remove-blue) drop-shadow(0 8px 18px #02061b88)}
+.atlas-film .dji-grid{opacity:.34;mask-image:radial-gradient(ellipse at 50% 49%,#000 0%,#0006 29%,transparent 63%);transform:perspective(450px) rotateX(27deg)}
+.atlas-film .dji-survey .cinema-media,.atlas-film .drone-cinema.is-solar-fire .d-photo{
+ opacity:clamp(.24,calc(.32 + var(--scene-progress)*.58),.83);
+ mask-image:radial-gradient(ellipse at 49% 54%,#000 15%,#000e 39%,#0005 62%,transparent 78%);
+}
+.atlas-film .drone-cinema.is-solar-alert .d-map{
+ background:none;mask-image:radial-gradient(ellipse at 50% 53%,#000b 16%,#0009 42%,transparent 73%);
+}
+.atlas-film .drone-cinema.is-solar-alert .d-report{
+ border:0;border-left:1px solid #ffc097a8;border-radius:0;background:linear-gradient(90deg,#2c1726a9,#15162627 70%,transparent);
+ box-shadow:none;top:22%;bottom:21%;padding-inline-start:12px;width:39%;
+}
+.atlas-film .drone-cinema .d-chip,.atlas-film .drone-cinema .d-source,.atlas-film .dji-credit,.atlas-film .cinema-mark{
+ background:none;border:0;box-shadow:none;text-shadow:0 2px 9px #000;
+}
+.atlas-film .drone-cinema .d-source,.atlas-film .dji-credit{bottom:2%;left:5%}
+.atlas-film .tx-real .cinema-media{
+ inset:7% 6%;width:88%;height:86%;object-fit:contain;filter:drop-shadow(0 24px 24px #02091dd9);
+ transform:perspective(900px) rotateY(calc(10deg - var(--scene-progress)*16deg))
+ rotateX(calc(5deg - var(--scene-progress)*7deg)) translateX(calc((var(--scene-progress) - .5)*7%))
+ scale(calc(.83 + var(--scene-progress)*.17));
+}
+.atlas-film .tx-sweep{width:53%;opacity:calc(.12 + var(--scene-fx)*.37)}
+.atlas-film .vr-0 .cinema-media,.atlas-film .vr-1 .cinema-media,
+.atlas-film .meet-1 .cinema-media{
+ inset:0;margin:auto;width:min(98%,84svh);height:auto;aspect-ratio:16/9;object-fit:fill;
+}
+.atlas-film .vr-0 .cinema-media{
+ clip-path:url(#xoven-headset-shape);
+ transform:perspective(800px) rotateY(calc(14deg - var(--scene-progress)*33deg))
+ rotateZ(calc((var(--scene-progress) - .5)*-17deg)) scale(calc(1.04 + var(--scene-progress)*.20));
+}
+.atlas-film .vr-1 .cinema-media{mask-image:radial-gradient(ellipse at 54% 46%,#000 20%,#000 34%,#0006 57%,transparent 76%)}
+.atlas-film .vr-2 .cinema-media{
+ mask-image:radial-gradient(ellipse at center,#000 16%,#000 39%,#0009 58%,transparent 79%);
+ clip-path:ellipse(calc(21% + var(--scene-progress)*65%) calc(27% + var(--scene-progress)*53%) at 50% 50%);
+}
+.atlas-film .vr-2 .iris{border-width:1px;box-shadow:0 0 22px #747dd971,inset 0 0 35px #423b8c5c}
+.atlas-film :is(.meet-0,.meet-2) .cinema-media{
+ mask-image:radial-gradient(ellipse at 50% 53%,#000 11%,#000f 32%,#0009 53%,transparent 76%);
+}
+.atlas-film .meet-1 .cinema-media{clip-path:url(#xoven-phone-pair);transform:scale(calc(.91 + var(--scene-progress)*.25))}
+.atlas-film .meet-mini{background:none;border:0;padding:0;text-shadow:0 1px 7px #08081b;bottom:11%}
+.atlas-film .meet-signal{width:calc(6% + var(--scene-progress)*38%)}
+.atlas-film .cinema-map .route-map{mask-image:radial-gradient(ellipse at 51% 52%,#000 8%,#000d 37%,#0006 59%,transparent 77%)}
+.atlas-film .route-map svg>rect:first-child{opacity:.24}
+.atlas-film .stop-board{background:linear-gradient(90deg,#102b3cad,#0d182400);border:0;border-left:1px solid #8ce3f491;border-radius:0;box-shadow:none}
+.atlas-film .cinema-ai .cinema-media{
+ inset:0;margin:auto;width:min(96%,72svh);height:100%;object-fit:contain;
+ mask-image:radial-gradient(ellipse at 50% 52%,#000 19%,#000f 33%,#0005 60%,transparent 78%);
+}
+.atlas-film .cinema-ai:has(.cinema-cursor) .cinema-media{clip-path:url(#xoven-monitor-shape)}
+.atlas-film .cinema-cursor{width:min(60%,365px);background:#111c334d;border:0;border-left:1px solid #c0ffffa6;border-radius:0}
+.atlas-core::after{content:"";position:absolute;inset:-12%;border:1px solid #def3ff;border-radius:50%;pointer-events:none;opacity:var(--core-pulse,0);
+ transform:scale(var(--core-wave,1));box-shadow:0 0 24px #cfc0ffaf,inset 0 0 20px #828cff72;}
+.orbit-light-burst{fill:none;stroke:var(--tone);stroke-width:1.04;stroke-linecap:round;stroke-dasharray:1.9 1.15 .5 1.32 1.56 99;
+ opacity:0;filter:drop-shadow(0 0 2px var(--tone));pointer-events:none}
+.orbit-binary{opacity:var(--bit-visibility,.82)}
+@media(max-width:730px){
+ .atlas-film .story-frame:has(.cinema){width:86%}
+ .atlas-film .story-frame:has(.cinema) .scene-screen{height:clamp(180px,36svh,310px)}
+ .atlas-film .story-frame:has(.cinema) .frame-caption{max-width:96%;padding-inline:3px}
+ .atlas-film .frame-caption h3{font-size:clamp(18px,4.7vw,23px)}
+ .atlas-film .drone-cinema.is-solar-alert .d-report{width:53%;top:24%;bottom:19%}
+ .atlas-film .cinema-ai .cinema-media{width:94%}
+}
+@media(prefers-reduced-motion:reduce){
+ .atlas-film .cinema{opacity:1}.atlas-film .frame-caption{transform:none!important}
+ .orbit-light-burst{display:none}.atlas-core::after{transform:none}
+}
