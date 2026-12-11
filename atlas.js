@@ -148,19 +148,30 @@
       frames.forEach((frame,i)=>{
         const travel=depth-i*3;
         const focus=i===index;
-        const sign=i%2?1:-1;
-        const approach=smooth(travel/1.49);
-        const depart=i===2?0:smooth((travel-1.54)/1.44);
-        const x=(1-approach)*(sign*sceneW*.11+routeX*(1-change)*.25)+sign*sceneW*.55*depart;
-        const y=(1-approach)*sceneH*.08-sceneH*.185*depart;
-        const z=-650+approach*668+depart*492;
-        const alpha=focus?smooth(travel/.48)*(i===2?1:1-smooth((travel-2.11)/.77)):0;
+        const arrival=smooth(depth/(1.46*routeDistance));
+        const cutOut=i<2?smooth((travel-2.63)/.37):0;
+        const cutIn=i>0?1-smooth(travel/.47):0;
+        const shutter=Math.max(cutIn,cutOut);
+        const x=(1-arrival)*routeX*.27;
+        const y=(1-arrival)*sceneH*.08;
+        const z=-650+arrival*690+depth*10;
+        const alpha=focus?smooth(depth/.49):0;
+        const local=clamp(travel/3,0,1);
+        frame.style.setProperty('--scene-progress',unitless(local));
+        frame.style.setProperty('--scene-fx',unitless(smooth(local/.55)));
+        frame.style.setProperty('--shot-shutter',unitless(reduced.matches?0:shutter));
+        if(focus){
+          for(const bus of (frame.motionBuses||[])){
+            const route=bus.route;const point=route.getPointAtLength(bus.length*clamp(bus.start+local*.47,0,1));
+            bus.node.setAttribute('cx',point.x);bus.node.setAttribute('cy',point.y);
+          }
+        }
         frame.style.setProperty('--fx',px(x));
         frame.style.setProperty('--fy',px(y));
         frame.style.setProperty('--fz',px(z));
-        frame.style.setProperty('--fr',((1-approach)*sign*4+depart*sign*12).toFixed(2)+'deg');
+        frame.style.setProperty('--fr',((1-arrival)*-5).toFixed(2)+'deg');
         frame.style.setProperty('--frame-opacity',unitless(reduced.matches?(focus?1:0):alpha));
-        frame.style.setProperty('--text-alpha',unitless(reduced.matches?(focus?1:0):smooth((travel-.23)/.69)));
+        frame.style.setProperty('--text-alpha',unitless(reduced.matches?(focus?1:0):smooth(depth/.91)*(1-shutter*.3)));
         frame.style.setProperty('--stack','5');
         frame.classList.toggle('is-current',focus);
         if(focusFrame!==index){frame.inert=!focus;frame.setAttribute('aria-hidden',String(!focus));}
@@ -209,6 +220,11 @@
     branch=id;inspected=id;routeDistance=Number(node.dataset.distance)||1;goal=clamp(amount,.55,max);focusFrame=-1;lastFrameLabel='';
     film.replaceChildren(template.content.cloneNode(true));
     frames=[...film.querySelectorAll('.story-frame')];
+    for(const frame of frames){
+      const route=frame.querySelector('.route-line');
+      if(!route)continue;
+      frame.motionBuses=[...frame.querySelectorAll('[data-bus]')].map(node=>({node,route,start:Number(node.dataset.bus),length:route.getTotalLength()}));
+    }
     atlas.style.setProperty('--ray',template.dataset.color);
     atlas.classList.add('is-deep');
     camera.inert=true;
@@ -255,8 +271,8 @@
     stage.addEventListener('click',e=>{
       if(!isMouseClick(e)||e.button!==0||performance.now()<=skipClick||!e.isTrusted)return;
       if(e.target instanceof Element&&e.target.closest('a,.inspect-enter'))return;
-      arm(true);
-      stage.focus({preventScroll:true});
+      arm(!wheelArmed);
+      if(wheelArmed)stage.focus({preventScroll:true});
     });
     stage.addEventListener('pointerover',e=>{
       if(e.pointerType==='mouse'&&e.target instanceof Element&&e.target.closest('[data-page-scroll]'))arm(false);
@@ -306,9 +322,6 @@
       }
       if(touch?.id===ev.pointerId)touch=null;
     }
-    stage.addEventListener('dblclick',e=>{
-      if(!branch&&!(e.target instanceof Element&&e.target.closest('button'))){nextPanX=nextPanY=0;nextZoom=1;inspected=null;queue();}
-    });
     stage.addEventListener('pointerup',release);
     stage.addEventListener('pointercancel',release);
     stage.addEventListener('lostpointercapture',release);
@@ -558,19 +571,21 @@
     });
     return {el,xAt,packets,extra:i*101};
   });
-  let priorScroll=window.scrollY, scrollDirection=1;
-  function paintFibers(vh){
+  const web=document.querySelector('.fiber-web');
+  let priorScroll=window.scrollY, scrollDirection=1, scrollPulseAt=performance.now();
+  function paintFibers(vh,now=performance.now()){
     const y=window.scrollY,diff=y-priorScroll;
-    if(Math.abs(diff)>.05)scrollDirection=Math.sign(diff);
+    if(Math.abs(diff)>.05){scrollDirection=Math.sign(diff);scrollPulseAt=now;}
     priorScroll=y;
+    const idle=Math.max(0,now-scrollPulseAt-200)*.028;
+    web?.style.setProperty('--wire-drive',unitless(-(y*.037+idle*.115)));
     for(const f of fibers){
       const bounds=f.el.getBoundingClientRect();
       if(bounds.bottom<0||bounds.top>vh||!bounds.width||!bounds.height)continue;
       const gx=96/bounds.width*(bounds.width<34?.88:1.04),gy=600/bounds.height;
       const spacing=bounds.width<34?155:208;
-      // The cable moves with the document, while the light advances faster than it.
-      // That makes the visible signal go down on a down-scroll, and up on an up-scroll.
-      const drive=y*1.39+f.extra;
+      // The light follows document travel, then gently resumes its idle drift.
+      const drive=y*1.39+f.extra+idle;
       const first=Math.floor((-bounds.top-drive)/spacing)-1;
       for(let j=0;j<f.packets.length;j++){
         const {group,trail,dot,bit}=f.packets[j];
@@ -593,6 +608,35 @@
         bit.textContent=word[(k%word.length+word.length)%word.length];
         bit.setAttribute('transform','translate('+bx.toFixed(2)+' '+py.toFixed(2)+') scale('+gx.toFixed(3)+' '+gy.toFixed(3)+')');
       }
+    }
+  }
+  const orbitParts=nodes.map((node,i)=>{
+    const line=lines.find(line=>line.dataset.route===node.dataset.branch);
+    if(!line)return null;
+    const hit=line.nextElementSibling;
+    const diode=hit?.nextElementSibling;
+    const bits=document.createElementNS(svgNS,'text');
+    bits.setAttribute('class','orbit-binary');
+    bits.style.setProperty('--tone',node.style.getPropertyValue('--tone'));
+    line.parentElement.append(bits);
+    return {node,line,hit,diode,bits,i};
+  }).filter(Boolean);
+  function paintOrbits(now,baseOnly=false){
+    if(branch&&!baseOnly)return;
+    const staticMode=reduced.matches;
+    for(const {node,line,hit,diode,bits,i} of orbitParts){
+      const xy=getComputedStyle(node), bx=parseFloat(xy.getPropertyValue('--x')), by=parseFloat(xy.getPropertyValue('--y'));
+      const phase=now*.00018*(1+i*.047)+i*1.7;
+      const rx=bx-50,ry=by-49;
+      const x=bx+(staticMode?0:rx*(Math.cos(phase)-1)*.025-ry*Math.sin(phase)*.078);
+      const y=by+(staticMode?0:ry*(Math.cos(phase)-1)*.019+rx*Math.sin(phase)*.114);
+      node.style.setProperty('--orbit-x',unitless(x)+'%');node.style.setProperty('--orbit-y',unitless(y)+'%');
+      const path='M50 49L'+unitless(x)+' '+unitless(y);
+      line.setAttribute('d',path);hit?.setAttribute('d',path);
+      const k=(now/(30+i*3)+i*6)%100, along=staticMode?.5:.08+k*.0082;
+      diode?.setAttribute('cx',unitless(ease(50,x,along)));diode?.setAttribute('cy',unitless(ease(49,y,along)));
+      bits.setAttribute('x',unitless(ease(50,x,along)+.85));bits.setAttribute('y',unitless(ease(49,y,along)-.8));
+      bits.textContent=staticMode?'':word.slice(Math.floor(k/4)%28,Math.floor(k/4)%28+5);
     }
   }
   let pending=false;
@@ -635,6 +679,16 @@
   function onScroll(){if(!pending){pending=true;requestAnimationFrame(paintScroll);}}
   addEventListener('scroll',onScroll,{passive:true});
   addEventListener('resize',onScroll,{passive:true});
-  reduced.addEventListener?.('change',onScroll);
-  onScroll();
+  let atlasOnscreen=true;
+  if(stage && 'IntersectionObserver' in window)new IntersectionObserver(([entry])=>{atlasOnscreen=entry.isIntersecting;}).observe(stage);
+  setInterval(()=>{
+    if(document.hidden||reduced.matches)return;
+    const now=performance.now();
+    if(atlasOnscreen&&!branch&&!dragging&&!pinch)paintOrbits(now);
+    if(now-scrollPulseAt>200)paintFibers(innerHeight,now);
+  },49);
+  function refreshMotion(){paintOrbits(performance.now(),true);onScroll();}
+  reduced.addEventListener?.('change',refreshMotion);
+  addEventListener('resize',refreshMotion,{passive:true});
+  refreshMotion();
 })();

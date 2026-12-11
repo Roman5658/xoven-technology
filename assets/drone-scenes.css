@@ -1,0 +1,43 @@
+/* Xoven concept scenes: real reference photography + scroll-bound overlays. */
+.drone-cinema{--t:clamp(0,var(--scene-progress,1),1);--glass:#0b141be8;--accent:#b4ffdc;position:absolute;inset:0;isolation:isolate;overflow:hidden;background:#0a181e;color:#eef8fc;container-type:size}
+.drone-cinema :is(img,svg){display:block}
+.drone-cinema .d-photo,.drone-cinema .d-map{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.drone-cinema .d-photo{transform:scale(calc(1.02 + var(--t)*.09));transform-origin:53% 47%}
+.drone-cinema::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,#0718249c,transparent 28%,transparent 73%,#07121ccd)}
+.drone-cinema .d-chip{position:absolute;z-index:5;display:flex;align-items:center;gap:.45em;max-width:90%;font:600 clamp(7px,1.52cqw,11px)/1.2 var(--mono,monospace);letter-spacing:.095em;text-transform:uppercase;padding:.55em .72em;background:#071821d9;border:1px solid #b4ffdc66;border-radius:4px;color:#edfffc;left:5%;top:7%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drone-cinema .d-chip b{display:block;width:.68em;height:.68em;background:var(--accent);border-radius:50%;box-shadow:0 0 11px var(--accent)}
+.drone-cinema .d-chip.right{right:5%;left:auto}
+.drone-cinema .d-chip.warn{--accent:#ff957b;border-color:#ff957b87}
+.drone-cinema .d-source{position:absolute;z-index:4;font:500 clamp(7px,1.4cqw,10px)/1.12 var(--mono,monospace);background:#071821b8;padding:.35em .5em;color:#e5fff9;left:5%;bottom:5%;border-radius:3px;white-space:nowrap}
+.drone-cinema .d-source a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.drone-cinema .d-target{position:absolute;z-index:3;inset:29% 27%;border:1px dashed #b3ffe681;border-radius:8px;opacity:clamp(.05,calc(var(--t)*1.25),1);transform:scale(calc(1.64 - var(--t)*.64))}
+.drone-cinema .d-target::after,.drone-cinema .d-target::before{content:"";position:absolute;background:var(--accent);top:48.6%;left:49%;opacity:.85}
+.drone-cinema .d-target::before{width:12px;height:1px;transform:translateX(-6px)}
+.drone-cinema .d-target::after{width:1px;height:12px;transform:translateY(-6px)}
+.drone-cinema.is-drone .d-photo{object-position:center 47%}
+.drone-cinema.is-survey .d-photo{object-position:center 49%;filter:brightness(.85) saturate(.75)}
+.drone-cinema.is-survey .d-scanline{position:absolute;z-index:3;left:0;right:0;top:calc(8% + var(--t)*83%);height:2px;background:#a0ffed;box-shadow:0 0 12px 3px #8affd773,0 -15px 25px 1px #8affd74a}
+.drone-cinema.is-survey .d-target{inset:35% 20%;transform:scale(calc(1.25 - var(--t)*.25));border-style:solid}
+.drone-cinema .d-report{position:absolute;z-index:5;top:22%;bottom:13%;right:5%;width:43%;display:grid;align-content:center;gap:clamp(3px,1cqw,9px);border:1px solid #b4ffdc70;border-radius:7px;background:var(--glass);padding:clamp(5px,2.1cqw,16px);box-shadow:0 14px 38px #031318ad;transform:translateX(calc((1 - var(--t))*34%));opacity:clamp(.11,calc(var(--t)*1.7),1);min-height:0}
+.drone-cinema .d-report strong{font:650 clamp(11px,3.8cqw,24px)/1.02 var(--sans,system-ui);letter-spacing:-.03em}
+.drone-cinema .d-report small,.drone-cinema .d-report code{display:block;font:600 clamp(7px,1.7cqw,11px)/1.24 var(--mono,monospace);margin:0;color:#a6d9ce;letter-spacing:.04em}
+.drone-cinema .d-report small:last-child{padding-top:.35em;border-top:1px solid #b4ffdc35}
+.drone-cinema .d-pin{position:absolute;z-index:4;left:32%;top:49%;width:clamp(8px,2.8cqw,23px);aspect-ratio:1;border:2px solid #effff7;background:#80ffcd;border-radius:50%;box-shadow:0 0 14px #9bffd7;opacity:clamp(.16,calc(var(--t)*1.4),1)}
+.drone-cinema .d-pin::after,.drone-cinema .d-pin::before{content:"";position:absolute;inset:0;border:1px solid var(--accent);border-radius:50%;transform:scale(calc(2 + var(--t)*2.1));opacity:.8}
+.drone-cinema .d-pin::after{transform:scale(calc(3 + var(--t)*3.2));opacity:.35}
+.drone-cinema.is-solar-dock .d-base-cover{filter:brightness(.46) blur(4px);opacity:.85}
+.drone-cinema.is-solar-dock .d-wing-stage{position:absolute;z-index:1;left:50%;top:50%;width:min(89cqw,219cqh);aspect-ratio:795/425;transform:translate(-50%,-50%) scale(calc(.97 + var(--t)*.06));border:1px solid #a4d3ff6e;box-shadow:0 9px 36px #071422ad;background:#132144}
+.drone-cinema.is-solar-dock .d-wing-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.drone-cinema.is-solar-dock .d-pv{--lock:clamp(0,calc((var(--t) - var(--delay,0))*2.25),1);transform:translate(calc(var(--dx,0%)*(1 - var(--lock))),calc(-19%*(1 - var(--lock)))) scale(calc(1 + .06*(1 - var(--lock)))) ;opacity:clamp(.65,calc(.63 + var(--lock)),1);filter:drop-shadow(0 0 calc(10px*(1 - var(--lock))) #9fddffdd) brightness(calc(1 + (1 - var(--lock))*.75));}
+.drone-cinema.is-solar-fire .d-photo{filter:contrast(1.14) brightness(.77) saturate(.81);object-position:center 38%;transform-origin:28% 42%}
+.drone-cinema.is-solar-fire .d-aircraft{position:absolute;z-index:3;width:47%;top:calc(20% + var(--t)*5%);left:calc(59% - var(--t)*55%);height:auto;transform-origin:45% 57%;transform:scale(calc(1.3 - var(--t)*.85)) rotate(calc(-7deg + var(--t)*12deg));opacity:calc(1 - var(--t)*.18);filter:drop-shadow(0 10px 11px #090e19ab)}
+.drone-cinema.is-solar-fire .d-target{inset:30% 59% 33% 10%;--accent:#ffa085;border-color:#ffbb9ed4;transform:scale(calc(1.4 - var(--t)*.4));opacity:clamp(0,calc((var(--t) - .12)*1.7),1)}
+.drone-cinema.is-solar-alert .d-pin{left:31%;top:51%;--accent:#ff805f;background:#ff805f;border-color:#fff1d9;box-shadow:0 0 17px #ff8c76}
+.drone-cinema.is-solar-alert .d-map{background:#1d2121}
+.drone-cinema.is-solar-alert .d-report{border-color:#ffbc9191;top:20%;bottom:11%;width:47%;gap:clamp(2px,.74cqw,7px)}
+.drone-cinema.is-solar-alert .d-report :is(small,code){color:#ffd4b8}
+.drone-cinema.is-solar-alert .d-report small:last-child{border-top-color:#ffbc9155}
+.drone-cinema.is-solar-alert .d-alert-photo{width:100%;height:clamp(20px,12cqw,68px);object-fit:cover;object-position:center 43%;border-radius:4px;filter:saturate(.88) contrast(1.15)}
+.drone-cinema.is-solar-alert .d-wave{position:absolute;left:33%;top:54%;width:31%;height:2px;background:linear-gradient(90deg,transparent 10%,#ffd1b2 40%,#ffcdb080 65%,transparent);transform-origin:left center;transform:rotate(-8deg) scaleX(var(--t));z-index:3;box-shadow:0 0 5px #ff614f}
+@container(max-width:330px){.drone-cinema.is-solar-alert .d-report{width:53%;right:4%}.drone-cinema .d-report{width:47%;right:4%}.drone-cinema .d-chip{font-size:7px;letter-spacing:.03em}}
+@media(prefers-reduced-motion:reduce){.drone-cinema{--t:1}}
