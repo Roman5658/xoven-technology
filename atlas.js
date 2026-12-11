@@ -51,7 +51,8 @@
   const desktopPointer=matchMedia('(hover:hover) and (pointer:fine)');
   let wheelArmed=false, pointerKind='', routeDistance=1;
   let panX=0,panY=0,nextPanX=0,nextPanY=0,mapZoom=1,nextZoom=1,aimX=0,aimY=0,lookX=0,lookY=0,routeX=0,routeY=0;
-  let dragging=null,touch=null,pinch=null,skipClick=0,raf=0,last=0;
+  let dragging=null,pinch=null,skipClick=0,raf=0,last=0,mobileDrive=false;
+  const coarsePointer=matchMedia('(any-pointer:coarse)');
   const iosTouch=/iP(?:hone|ad|od)/.test(navigator.userAgent)||/iP(?:hone|ad|od)/.test(navigator.platform)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>0);
   let sceneW=1,sceneH=1,scaleFactor=1;
   let lastFrameLabel='', inspected=null, renderedInspect=null;
@@ -176,7 +177,7 @@
   function skySize(){
     if(!stage)return;
     sceneW=Math.max(1,stage.clientWidth);sceneH=Math.max(1,stage.clientHeight);
-    scaleFactor=Math.min(devicePixelRatio||1,1.65);
+    scaleFactor=Math.min(devicePixelRatio||1,coarsePointer.matches?1.25:1.65);
     if(stars){sky.width=Math.ceil(sceneW*scaleFactor);sky.height=Math.ceil(sceneH*scaleFactor);}
     drawScene();
   }
@@ -188,7 +189,9 @@
     const travel=reduced.matches?0:pose.travel;
     stars.setTransform(scaleFactor,0,0,scaleFactor,0,0);
     stars.clearRect(0,0,sceneW,sceneH);
-    for(const star of cloud){
+    const stride=coarsePointer.matches?2:1;
+    for(let i=0;i<cloud.length;i+=stride){
+      const star=cloud[i];
       const k=1+travel*(.095+star.l*.22);
       const x=cx+(star.x*sceneW-cx)*k+ox*(.2+star.l);
       const y=cy+(star.y*sceneH-cy)*k+oy*(.2+star.l);
@@ -323,8 +326,8 @@
     const dt=last?Math.min(34,Math.max(1,now-last)):16;
     last=now;
     const wheelSpeed=wheelFlight?.speed??0;
-    const easeTime=wheelFlight?ease(89,56,wheelSpeed):285;
-    const rate=wheelFlight?ease(.0028,.0092,wheelSpeed):.0027;
+    const easeTime=wheelFlight?ease(89,56,wheelSpeed):mobileDrive?50:285;
+    const rate=wheelFlight?ease(.0028,.0092,wheelSpeed):mobileDrive?Infinity:.0027;
     const f=reduced.matches?1:1-Math.exp(-dt/easeTime);
     const p=reduced.matches?1:1-Math.exp(-dt/(dragging?48:111));
     const look=reduced.matches?1:1-Math.exp(-dt/160);
@@ -365,7 +368,7 @@
       }
     }
     const more=!!(pendingRoute||cameraCarry)||Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>.009||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
-    if(!more){depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
+    if(!more){mobileDrive=false;depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
     drawScene();
     if(more)queue();
   }
@@ -383,6 +386,7 @@
       routeX=target.left+target.width/2-rect.left-rect.width*.5;
       routeY=target.top+target.height/2-rect.top-rect.height*.49;
     }
+    mobileDrive=false;
     aim(id);
     routePointer=point;
     branch=id;inspected=id;routeDistance=position?.distance||Number(node.dataset.distance)||1;goal=clamp(amount,.55,max);focusFrame=-1;lastFrameLabel='';
@@ -421,6 +425,7 @@
     if(!branch)return;
     interruptTransfer();
     wheelFlight=null;
+    mobileDrive=false;
     goal=clamp(goal+n,0,max);updateButtons();queue();
   }
   function steerWheel(amount,opening=false){
@@ -527,10 +532,6 @@
           nextPanY=clamp(dragging.py+dy,-bounds.y,bounds.y);
           aimX=aimY=0;queue();
         }
-      } else if(touch&&ev.pointerId===touch.id&&!touch.moved){
-        const dx=ev.clientX-touch.x,dy=ev.clientY-touch.y;
-        if(Math.abs(dy)>27&&Math.abs(dy)>Math.abs(dx)){touch=null;return;}
-        if(Math.abs(dx)>39&&Math.abs(dx)>Math.abs(dy)*1.3){touch.moved=true;step(dx<0?1.7:-1.7);}
       } else if(branch&&ev.pointerType==='mouse'&&wheelArmed&&!pendingRoute){
         showAlternate(alternateAt(ev),ev);
       } else if(!branch&&ev.pointerType==='mouse'){
@@ -544,8 +545,7 @@
       pointerKind=ev.pointerType;
       if(ev.pointerType==='mouse'&&ev.button===0&&!(ev.target instanceof Element&&ev.target.closest('a,.inspect-enter,[data-page-scroll]'))){
         dragging={id:ev.pointerId,x:ev.clientX,y:ev.clientY,px:nextPanX,py:nextPanY,moved:false};
-      }else if(ev.pointerType==='touch'&&!pinch&&branch&&!(ev.target instanceof Element&&ev.target.closest('a,button'))){
-        touch={id:ev.pointerId,x:ev.clientX,y:ev.clientY,moved:false};
+
       }
     });
     function release(ev){
@@ -553,7 +553,6 @@
         if(dragging.moved)skipClick=performance.now()+240;
         dragging=null;stage.classList.remove('is-dragging');
       }
-      if(touch?.id===ev.pointerId)touch=null;
     }
     stage.addEventListener('dragstart',e=>e.preventDefault());
     stage.addEventListener('pointerup',release);
@@ -564,118 +563,167 @@
       if(ev.pointerType==='mouse'&&!dragging?.moved)showAlternate(null);
       if(!branch&&!dragging?.moved){aim(null);aimX=aimY=0;queue();release(ev);}
     });
-    // WebKit can dispatch GestureEvent in addition to TouchEvent. One owner
-    // controls this map for the whole gesture; the document outside stays native.
-    let nativeGesture=false, lastPinchMove=-Infinity, single=null, lastInside=-Infinity;
+    // A mobile interaction has one owner: TouchEvents when coordinates are
+    // available, otherwise Safari GestureEvents. Never apply both streams.
+    let single=null, pageDelta=0, pageFrame=0;
     function ownsPoint(x,y){
       if(!Number.isFinite(x)||!Number.isFinite(y))return false;
-      const r=atlas.getBoundingClientRect();
+      const r=stage.getBoundingClientRect();
       return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
     }
-    function touchGeometry(e){
-      const a=e.touches[0], b=e.touches[1];
+    function touchGeometry(a,b){
       return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,span:Math.max(14,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
     }
-    function local(g){
-      const r=stage.getBoundingClientRect();
-      return {x:g.x-r.left-r.width*.5,y:g.y-r.top-r.height*.49};
-    }
     function cancel(e){if(e.cancelable)e.preventDefault();}
-    function begin(g){
-      const point=local(g);
-      touch=null;single=null;skipClick=performance.now()+350;
-      pinch={span:g.span,zoom:nextZoom,goal,branch,point,anchorX:(point.x-nextPanX)/nextZoom,anchorY:(point.y-nextPanY)/nextZoom};
+    function singleFrom(t,target,moved=false){
+      const control=target instanceof Element&&target.closest('a,button');
+      return {id:t.identifier,x:t.clientX,y:t.clientY,lastX:t.clientX,lastY:t.clientY,axis:null,moved,
+        core:!moved&&!control&&pointsAtCore({clientX:t.clientX,clientY:t.clientY}),control};
+    }
+    function begin(g,source){
+      const r=stage.getBoundingClientRect();
+      single=null;
+      pinch={source,span:g.span,branch,originX:r.left+r.width*.5,originY:r.top+r.height*.49};
       if(!branch){
         inspected=findNearest(g.x,g.y,null);
         aim(inspected);
+      }else{
+        interruptTransfer();
+        wheelFlight=null;
+        goal=depth;
       }
       aimX=aimY=0;
     }
-    function zoomAt(ratio,point){
-      if(!pinch||!Number.isFinite(ratio)||ratio<=0)return;
-      if(pinch.branch){
-        if(!branch)return;
-        interruptTransfer();
-        wheelFlight=null;
-        goal=clamp(pinch.goal+Math.log2(ratio)*3.1,0,max);
-        updateButtons();
-      }else if(!branch){
-        nextZoom=clamp(pinch.zoom*ratio,1,2.55);
-        const bounds=mapBounds(nextZoom);
-        nextPanX=clamp(point.x-pinch.anchorX*nextZoom,-bounds.x,bounds.x);
-        nextPanY=clamp(point.y-pinch.anchorY*nextZoom,-bounds.y,bounds.y);
-      }
+    function steerTouch(change){
+      if(!branch||!change)return;
+      // Track the finger, not the queued destination, immediately on reversal.
+      if((goal-depth)*change<0)goal=depth;
+      mobileDrive=true;
+      goal=clamp(goal+change,0,max);
+      updateButtons();
       queue();
+    }
+    function zoomAt(g){
+      if(!pinch||!Number.isFinite(g.span)||g.span<=0)return;
+      const ratio=g.span/pinch.span;
+      pinch.span=g.span;
+      if(pinch.branch){
+        if(pinch.branch===branch)steerTouch(Math.log2(ratio)*3.9);
+      }else if(!branch){
+        const x=g.x-pinch.originX,y=g.y-pinch.originY;
+        const oldX=(pinch.lastX??x),oldY=(pinch.lastY??y);
+        const zoom=clamp(nextZoom*ratio,1,2.55);
+        const applied=zoom/nextZoom;
+        const bounds=mapBounds(zoom);
+        nextPanX=clamp(x-(oldX-nextPanX)*applied,-bounds.x,bounds.x);
+        nextPanY=clamp(y-(oldY-nextPanY)*applied,-bounds.y,bounds.y);
+        nextZoom=zoom;
+        queue();
+      }
+      pinch.lastX=g.x-pinch.originX;pinch.lastY=g.y-pinch.originY;
     }
     function finishPinch(){
       if(!pinch)return;
-      pinch=null;touch=null;single=null;skipClick=performance.now()+200;
+      pinch=null;
       if(!branch&&nextZoom<1.035){nextZoom=1;nextPanX=nextPanY=0;inspected=null;queue();}
     }
     function startTouch(e){
       if(e.touches.length===1){
         const t=e.touches[0];
-        if(!ownsPoint(t.clientX,t.clientY)){single=null;return;}
-        lastInside=performance.now();
-        if(iosTouch)single={id:t.identifier,x:t.clientX,y:t.clientY,lastY:t.clientY,axis:null};
+        single=ownsPoint(t.clientX,t.clientY)?singleFrom(t,e.target):null;
         return;
       }
-      if(e.touches.length!==2)return;
+      if(e.touches.length!==2){
+        single=null;
+        if(pinch)cancel(e);
+        return;
+      }
       const a=e.touches[0],b=e.touches[1];
-      if(!pinch&&(!ownsPoint(a.clientX,a.clientY)||!ownsPoint(b.clientX,b.clientY)))return;
+      if(!pinch&&(!ownsPoint(a.clientX,a.clientY)||!ownsPoint(b.clientX,b.clientY))){single=null;return;}
       cancel(e);
-      if(!pinch){lastPinchMove=-Infinity;begin(touchGeometry(e));}
-      else if(nativeGesture){pinch.span=touchGeometry(e).span;}
+      if(pinch?.source!=='touch')begin(touchGeometry(a,b),'touch');
     }
     function moveTouch(e){
-      if(e.touches.length===2){
-        if(!pinch){startTouch(e);return;}
-        cancel(e);
-        const g=touchGeometry(e);
-        lastPinchMove=performance.now();
-        zoomAt(g.span/pinch.span,local(g));
+      if(e.touches.length>=2){
+        if(!pinch&&e.touches.length===2)startTouch(e);
+        if(pinch){cancel(e);if(pinch.source==='touch'&&e.touches.length===2)zoomAt(touchGeometry(e.touches[0],e.touches[1]));}
         return;
       }
-      if(!iosTouch||e.touches.length!==1||!single||pinch)return;
+      if(!single||pinch||e.touches.length!==1)return;
       const t=e.touches[0];
       if(t.identifier!==single.id)return;
       const dx=t.clientX-single.x,dy=t.clientY-single.y;
-      if(!single.axis&&Math.hypot(dx,dy)>8)single.axis=Math.abs(dx)>Math.abs(dy)*1.12?'x':'y';
-      if(single.axis==='y'){cancel(e);window.scrollBy({top:single.lastY-t.clientY,behavior:'instant'});}
-      single.lastY=t.clientY;
+      if(!single.axis&&Math.hypot(dx,dy)>8){
+        single.axis=Math.abs(dx)>Math.abs(dy)*1.12?'x':'y';
+        single.moved=true;
+      }
+      if(single.axis==='x'&&branch&&!single.control){
+        cancel(e);
+        steerTouch((single.lastX-t.clientX)/63);
+      }else if(single.axis==='y'&&iosTouch){
+        cancel(e);
+        pageDelta+=single.lastY-t.clientY;
+        if(!pageFrame)pageFrame=requestAnimationFrame(()=>{
+          pageFrame=0;const top=pageDelta;pageDelta=0;
+          if(top)window.scrollBy({top,behavior:'instant'});
+        });
+      }
+      single.lastX=t.clientX;single.lastY=t.clientY;
     }
     function endTouch(e){
-      if(e.touches.length<2&&!nativeGesture)finishPinch();
-      if(e.touches.length===0)single=null;
+      if(e.type==='touchcancel'){finishPinch();single=null;return;}
+      if(pinch){
+        if(e.touches.length===1){
+          const t=e.touches[0];
+          finishPinch();
+          single=singleFrom(t,null,true);
+        }else if(!e.touches.length){finishPinch();single=null;}
+        else if(pinch.source==='touch'&&e.touches.length===2){
+          const g=touchGeometry(e.touches[0],e.touches[1]);
+          pinch.span=g.span;pinch.lastX=g.x-pinch.originX;pinch.lastY=g.y-pinch.originY;
+        }
+        return;
+      }
+      if(e.touches.length)return;
+      const t=e.changedTouches[0];
+      if(single&&!single.moved&&t?.identifier===single.id&&Math.hypot(t.clientX-single.x,t.clientY-single.y)<=12){
+        if(single.core&&pointsAtCore({clientX:t.clientX,clientY:t.clientY})){
+          cancel(e);
+          sendCorePulse(1.35);
+        }else if(!branch&&single.control?.matches('[data-branch]')&&
+          document.elementFromPoint(t.clientX,t.clientY)?.closest('[data-branch]')===single.control){
+          cancel(e);
+          select(single.control.dataset.branch,1.35,true);
+        }
+      }
+      single=null;
     }
     document.addEventListener('touchstart',startTouch,{capture:true,passive:false});
     document.addEventListener('touchmove',moveTouch,{capture:true,passive:false});
-    for(const ev of ['touchend','touchcancel'])document.addEventListener(ev,endTouch,{capture:true,passive:true});
+    for(const ev of ['touchend','touchcancel'])document.addEventListener(ev,endTouch,{capture:true,passive:false});
     function webkitPoint(e){
       const x=Number.isFinite(e.clientX)?e.clientX:Number.isFinite(e.pageX)?e.pageX-scrollX:NaN;
       const y=Number.isFinite(e.clientY)?e.clientY:Number.isFinite(e.pageY)?e.pageY-scrollY:NaN;
-      if((x!==0||y!==0)&&ownsPoint(x,y))return {x,y,span:1};
-      const near=e.target instanceof Node&&atlas.contains(e.target);
-      const noPoint=(!Number.isFinite(x)||!Number.isFinite(y)||(x===0&&y===0));
-      if(!near&&!(noPoint&&performance.now()-lastInside<400))return null;
+      if(ownsPoint(x,y))return {x,y,span:1};
+      if(!(e.target instanceof Node&&stage.contains(e.target)))return null;
       const r=stage.getBoundingClientRect();
       return {x:r.left+r.width*.5,y:r.top+r.height*.49,span:1};
     }
     document.addEventListener('gesturestart',e=>{
       const g=webkitPoint(e);
       if(!pinch&&!g)return;
-      cancel(e);nativeGesture=true;
-      if(!pinch){lastPinchMove=-Infinity;begin(g);}
+      cancel(e);
+      if(!pinch){begin(g,'safari');pinch.center=g;}
     },{capture:true,passive:false});
     document.addEventListener('gesturechange',e=>{
-      if(!nativeGesture)return;
+      if(!pinch)return;
       cancel(e);
-      // GestureEvent is the fallback where WebKit stops sending touch movement.
-      if(pinch&&performance.now()-lastPinchMove>90)zoomAt(e.scale,pinch.point);
+      if(pinch.source==='safari')zoomAt({...pinch.center,span:e.scale});
     },{capture:true,passive:false});
     document.addEventListener('gestureend',e=>{
-      if(!nativeGesture)return;
-      cancel(e);nativeGesture=false;finishPinch();
+      if(!pinch)return;
+      cancel(e);
+      if(pinch.source==='safari')finishPinch();
     },{capture:true,passive:false});
     inspect?.querySelector('.inspect-enter')?.addEventListener('click',()=>{if(inspected&&performance.now()>skipClick)select(inspected,1.35,true);});
     atlas.addEventListener('wheel',e=>{
