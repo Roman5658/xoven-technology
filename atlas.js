@@ -29,6 +29,7 @@
   const cloud=Array.from({length:185},()=>({x:rnd(),y:rnd(),s:rnd(),l:rnd()}));
   let branch=null, aimed=null, goal=0, depth=0, focusFrame=-1, frames=[];
   let wheelFlight=null, retreating=false, alternate=null, pendingRoute=null;
+  let routePointer=null, alternatePointer=null, filmDeck=null;
   const wheelLead=.83; // maximum unfinished travel, in atlas depth units
   const wheelPause=170;
   const forwardStops=[2.5,5.5,8.52,max];
@@ -68,7 +69,8 @@
     return id;
   }
   function alternateAt(e){
-    if(!branch||!retreating||pendingRoute)return null;
+    if(!branch||pendingRoute)return null;
+    if(!retreating&&routePointer&&Math.hypot(e.clientX-routePointer.x,e.clientY-routePointer.y)<12)return null;
     let choice=null, best=Infinity;
     for(const node of nodes){
       const id=node.dataset.branch;
@@ -79,20 +81,22 @@
       const label=node.querySelector('span')?.getBoundingClientRect();
       const onLabel=label&&e.clientX>=label.left-3&&e.clientX<=label.right+3
         &&e.clientY>=label.top-3&&e.clientY<=label.bottom+3;
-      const radius=depth<3.25?Math.max(28,r.width*.68+12):r.width*.56;
+      const radius=depth<3.3?Math.max(38,r.width*.78+19):Math.max(27,r.width*.64+7);
       if((distance<=radius||onLabel)&&distance<best){best=distance;choice=id;}
     }
     return choice;
   }
-  function showAlternate(id){
+  function showAlternate(id,ev=null){
+    if(ev&&id)alternatePointer={x:ev.clientX,y:ev.clientY};
+    if(!id)alternatePointer=null;
     if(alternate===id)return;
     alternate=id;
     nodes.forEach(node=>node.classList.toggle('is-route-preview',node.dataset.branch===id));
     lines.forEach(line=>line.classList.toggle('is-route-preview',line.dataset.route===id));
     queue();
   }
-  function turnToward(id,amount){
-    pendingRoute={id,amount};
+  function turnToward(id,amount,e){
+    pendingRoute={id,amount,point:{x:e.clientX,y:e.clientY}};
     goal=0;
     wheelFlight=null;
     showAlternate(id);
@@ -188,6 +192,7 @@
       r.style.setProperty('--ring-opacity',unitless((.26-i*.019)*(1-smooth((z-290)/360))));
     }
     if(branch){
+      filmDeck?.style.setProperty('--branch-progress',unitless(clamp(depth/max,0,1)));
       const index=clamp(Math.floor(depth/3),0,2);
       frames.forEach((frame,i)=>{
         const travel=depth-i*3;
@@ -239,8 +244,8 @@
     const dt=last?Math.min(34,Math.max(1,now-last)):16;
     last=now;
     const wheelSpeed=wheelFlight?.speed??0;
-    const easeTime=pendingRoute?64:wheelFlight?ease(96,61,wheelSpeed):295;
-    const rate=pendingRoute ? .012 : wheelFlight?ease(.00255,.0085,wheelSpeed):.00255;
+    const easeTime=pendingRoute?58:wheelFlight?ease(89,56,wheelSpeed):285;
+    const rate=pendingRoute ? .013 : wheelFlight?ease(.0028,.0092,wheelSpeed):.0027;
     const f=reduced.matches?1:1-Math.exp(-dt/easeTime);
     const p=reduced.matches?1:1-Math.exp(-dt/(dragging?48:111));
     const look=reduced.matches?1:1-Math.exp(-dt/160);
@@ -252,13 +257,13 @@
     if(branch&&goal===0&&depth<.045){
       const next=pendingRoute;
       end(!next&&(film.contains(document.activeElement)||controls.contains(document.activeElement)));
-      if(next&&select(next.id,.45))steerWheel(next.amount,true);
+      if(next&&select(next.id,.45,false,next.point))steerWheel(next.amount,true);
     }
     drawScene();
     if(more)queue();
   }
   function queue(){if(!raf)raf=requestAnimationFrame(animate);}
-  function select(id,amount,focusStage=false){
+  function select(id,amount,focusStage=false,point=null){
     const template=document.getElementById('path-'+id);
     const node=nodes.find(node=>node.dataset.branch===id);
     if(branch||!node||!(template instanceof HTMLTemplateElement))return false;
@@ -266,8 +271,11 @@
     routeX=target.left+target.width/2-rect.left-rect.width*.5;
     routeY=target.top+target.height/2-rect.top-rect.height*.49;
     aim(id);
+    routePointer=point;
     branch=id;inspected=id;routeDistance=Number(node.dataset.distance)||1;goal=clamp(amount,.55,max);focusFrame=-1;lastFrameLabel='';
     film.replaceChildren(template.content.cloneNode(true));
+    film.querySelectorAll('img').forEach(image=>{image.draggable=false;});
+    filmDeck=film.querySelector('.film-deck');
     frames=[...film.querySelectorAll('.story-frame')];
     for(const frame of frames){
       const route=frame.querySelector('.route-line');
@@ -287,7 +295,7 @@
     const previous=branch;
     branch=null;depth=goal=0;focusFrame=-1;wheelFlight=null;pendingRoute=null;retreating=false;showAlternate(null);
     routeX=routeY=0;routeDistance=1;
-    frames=[];film.replaceChildren();
+    frames=[];filmDeck=null;routePointer=null;film.replaceChildren();
     controls.hidden=true;
     camera.inert=false;
     atlas.classList.remove('is-deep');
@@ -357,7 +365,7 @@
       if(wheelArmed)stage.focus({preventScroll:true});
     });
     stage.addEventListener('pointerover',e=>{
-      if(e.pointerType==='mouse'&&e.target instanceof Element&&e.target.closest('[data-page-scroll]'))arm(false);
+      if(e.pointerType==='mouse'&&e.target instanceof Element&&e.target.closest('[data-page-scroll]'))showAlternate(null);
     });
     document.addEventListener('pointerdown',e=>{
       if(!stage.contains(e.target))arm(false);
@@ -369,10 +377,15 @@
         const dx=ev.clientX-dragging.x,dy=ev.clientY-dragging.y;
         if(!dragging.moved&&Math.hypot(dx,dy)>6){
           dragging.moved=true;
+          if(branch){
+            stopWheelFlight();
+            pendingRoute=null;retreating=true;routePointer=null;showAlternate(null);
+          }
           stage.setPointerCapture(ev.pointerId);
           stage.classList.add('is-dragging');
         }
         if(dragging.moved){
+          ev.preventDefault();
           const bounds=mapBounds(nextZoom);
           nextPanX=clamp(dragging.px+dx,-bounds.x,bounds.x);
           nextPanY=clamp(dragging.py+dy,-bounds.y,bounds.y);
@@ -382,8 +395,8 @@
         const dx=ev.clientX-touch.x,dy=ev.clientY-touch.y;
         if(Math.abs(dy)>27&&Math.abs(dy)>Math.abs(dx)){touch=null;return;}
         if(Math.abs(dx)>39&&Math.abs(dx)>Math.abs(dy)*1.3){touch.moved=true;step(dx<0?1.7:-1.7);}
-      } else if(branch&&retreating&&ev.pointerType==='mouse'&&wheelArmed&&!pendingRoute){
-        showAlternate(alternateAt(ev));
+      } else if(branch&&ev.pointerType==='mouse'&&wheelArmed&&!pendingRoute){
+        showAlternate(alternateAt(ev),ev);
       } else if(!branch&&ev.pointerType==='mouse'){
         const r=stage.getBoundingClientRect();
         aimX=clamp(ev.clientX-r.left-r.width/2,-90,90);
@@ -393,7 +406,7 @@
     });
     stage.addEventListener('pointerdown',ev=>{
       pointerKind=ev.pointerType;
-      if(ev.pointerType==='mouse'&&ev.button===0&&!branch){
+      if(ev.pointerType==='mouse'&&ev.button===0&&!(ev.target instanceof Element&&ev.target.closest('a,.inspect-enter,[data-page-scroll]'))){
         dragging={id:ev.pointerId,x:ev.clientX,y:ev.clientY,px:nextPanX,py:nextPanY,moved:false};
       }else if(ev.pointerType==='touch'&&!pinch&&branch&&!(ev.target instanceof Element&&ev.target.closest('a,button'))){
         touch={id:ev.pointerId,x:ev.clientX,y:ev.clientY,moved:false};
@@ -406,11 +419,12 @@
       }
       if(touch?.id===ev.pointerId)touch=null;
     }
+    stage.addEventListener('dragstart',e=>e.preventDefault());
     stage.addEventListener('pointerup',release);
     stage.addEventListener('pointercancel',release);
     stage.addEventListener('lostpointercapture',release);
     stage.addEventListener('pointerleave',ev=>{
-      if(ev.pointerType==='mouse')arm(false);
+      if(ev.pointerType==='mouse'&&!dragging?.moved)showAlternate(null);
       if(!branch&&!dragging?.moved){aim(null);aimX=aimY=0;queue();release(ev);}
     });
     // WebKit can dispatch GestureEvent in addition to TouchEvent. One owner
@@ -546,20 +560,21 @@
         }
         if(movement>0){
           const id=findNearest(e.clientX,e.clientY,e.target);
-          if(id&&select(id,.45))steerWheel(movement,true);
+          if(id&&select(id,.45,false,{x:e.clientX,y:e.clientY}))steerWheel(movement,true);
         }
       }else if(movement<0){
         pendingRoute=null;
         if(!retreating){
           retreating=true;
-          showAlternate(alternateAt(e));
+          showAlternate(alternateAt(e),e);
         }
         steerWheel(movement);
       }else if(pendingRoute){
         pendingRoute.amount=Math.max(pendingRoute.amount,movement);
       }else{
-        const id=alternateAt(e);
-        if(id)turnToward(id,movement);
+        const nearMarked=alternate&&alternatePointer&&Math.hypot(e.clientX-alternatePointer.x,e.clientY-alternatePointer.y)<25;
+        const id=alternateAt(e)||(nearMarked?alternate:null);
+        if(id)turnToward(id,movement,e);
         else{
           retreating=false;
           showAlternate(null);

@@ -142,3 +142,5 @@
 .atlas .orbit-line.is-route-preview{
  opacity:1;stroke-width:.31;filter:drop-shadow(0 0 1px var(--tone));
 }
+.atlas-stage.is-dragging,.atlas-stage.is-dragging *{cursor:grabbing!important;user-select:none!important}
+.atlas.is-deep.is-wheel-armed .atlas-stage:not(.is-dragging){cursor:grab}

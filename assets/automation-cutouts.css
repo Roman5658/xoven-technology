@@ -1,0 +1,130 @@
+/* The people, paper and monitor are alpha-matted objects lit by the atlas, not video cards. */
+.atlas-film .automation-cutout {
+  inset:0;
+  position:absolute;
+  width:100%;
+  height:100%;
+  display:grid;
+  place-items:center;
+  isolation:isolate;
+  --a-progress:var(--scene-progress,1);
+}
+.automation-cutout .auto-float {
+  position:absolute;
+  inset:0;
+  margin:auto;
+  width:min(80%,730px);
+  height:100%;
+  object-fit:contain;
+  pointer-events:none;
+  transform-origin:50% 62%;
+  filter:drop-shadow(0 21px 24px #020617b0);
+  z-index:1;
+}
+.automation-cutout .auto-ambient {
+  position:absolute;
+  width:min(58%,525px);
+  height:18%;
+  left:50%;
+  bottom:4%;
+  transform:translateX(-50%) scale(calc(.9 + var(--a-progress)*.18));
+  border-radius:50%;
+  background:radial-gradient(ellipse at center,#7e6acb55,#4432721f 43%,transparent 73%);
+  opacity:calc(.48 + var(--a-progress)*.45);
+  pointer-events:none;
+}
+.automation-cutout--paper .auto-float {
+  transform:translate3d(calc((1 - var(--a-progress))*-18%),calc((1 - var(--a-progress))*3%),0)
+            rotate(calc(-7deg + var(--a-progress)*7deg))
+            scale(calc(.84 + var(--a-progress)*.19));
+}
+.automation-cutout--rest .auto-float{
+  width:min(72%,600px);
+  transform:translate3d(calc((1 - var(--a-progress))*15%),calc((1 - var(--a-progress))*7%),0)
+            rotate(calc((1 - var(--a-progress))*-6deg))
+            scale(calc(.85 + var(--a-progress)*.17));
+}
+.automation-cutout--rest .auto-ambient{background:radial-gradient(ellipse at center,#87598155,#51438525 43%,transparent 73%)}
+.automation-cutout .auto-desk{
+  position:relative;
+  aspect-ratio:var(--auto-monitor-ratio,1.5075);
+  width:min(76%,635px,57vh);
+  transform:perspective(900px)
+            rotateY(calc(-15deg + 15deg*var(--a-progress)))
+            translateY(calc((1 - var(--a-progress))*7%))
+            scale(calc(.86 + var(--a-progress)*.18));
+  filter:drop-shadow(0 21px 22px #010613a6);
+  z-index:1;
+}
+.auto-desk .auto-monitor{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:fill;
+  pointer-events:none;
+}
+.auto-desk .auto-screen {
+  position:absolute;
+  top:var(--auto-screen-y,2.3%);
+  left:var(--auto-screen-x,1.5%);
+  width:var(--auto-screen-w,96.9%);
+  height:var(--auto-screen-h,70.4%);
+  border-radius:clamp(2px,.55vw,7px);
+  display:grid;
+  align-content:center;
+  gap:clamp(3px,.64vw,9px);
+  padding:clamp(6px,1.45vw,22px) 7%;
+  box-sizing:border-box;
+  overflow:hidden;
+  color:#e4e6ff;
+  background:
+    linear-gradient(112deg,#24448852 0%,transparent 39%,#b4b1fb14 84%,transparent),
+    radial-gradient(ellipse at 80% 6%,#8629b139,transparent 58%),
+    #111b35;
+}
+.auto-screen .auto-ai-title{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  color:#eae5ff;
+  font:700 clamp(8px,1.2vw,15px)/1.22 system-ui,sans-serif;
+  letter-spacing:.016em;
+}
+.auto-screen .auto-ai-glyph{
+  position:relative;
+  background:#9cf4f4;
+  border:.36em double #1c3e71;
+  border-radius:50%;
+  width:1.04em;
+  aspect-ratio:1;
+  box-shadow:0 0 .73em #7dfff8af;
+}
+.auto-screen .auto-ai-line{
+  width:var(--line-w,91%);
+  height:clamp(2px,.34vw,6px);
+  border-radius:8px;
+  background:linear-gradient(90deg,#7f8af5,#9eceef);
+  transform-origin:left;
+  transform:scaleX(clamp(.08,calc((var(--a-progress) - var(--line-delay,0)) * 2.8),1));
+  opacity:calc(.19 + var(--a-progress)*.55);
+}
+.auto-screen .auto-ai-line:nth-of-type(even){background:linear-gradient(90deg,#b3a5ff,#7378de)}
+.auto-screen .auto-ai-foot{
+  margin-top:.3em;
+  font:550 clamp(6px,.88vw,11px)/1.1 system-ui,sans-serif;
+  color:#bcd1f6;
+  opacity:clamp(0,calc((var(--a-progress) - .42)*2.1),1)
+}
+@media (max-width:730px) {
+  .automation-cutout .auto-float {width:calc(100% + 15px);height:94%}
+  .automation-cutout--rest .auto-float{width:min(97%,390px)}
+  .automation-cutout .auto-desk{width:min(91%,460px)}
+  .auto-desk .auto-screen{padding:5px 6%;gap:3px}
+  .auto-screen .auto-ai-title{font-size:clamp(8px,2.4vw,14px)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .atlas-film .automation-cutout{--a-progress:1}
+  .automation-cutout :is(.auto-float,.auto-ambient,.auto-desk){transform:none}
+  .automation-cutout .auto-ambient{transform:translateX(-50%)}
+}
