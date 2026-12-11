@@ -28,6 +28,8 @@
   const rnd=()=>((seed=16807*seed%2147483647)/2147483647);
   const cloud=Array.from({length:185},()=>({x:rnd(),y:rnd(),s:rnd(),l:rnd()}));
   let branch=null, aimed=null, goal=0, depth=0, focusFrame=-1, frames=[];
+  const desktopPointer=matchMedia('(hover:hover) and (pointer:fine)');
+  let wheelArmed=false, pointerKind='', routeDistance=1;
   let panX=0,panY=0,nextPanX=0,nextPanY=0,mapZoom=1,nextZoom=1,aimX=0,aimY=0,lookX=0,lookY=0,routeX=0,routeY=0;
   let dragging=null,touch=null,pinch=null,skipClick=0,raf=0,last=0;
   const iosTouch=/iP(?:hone|ad|od)/.test(navigator.userAgent)||/iP(?:hone|ad|od)/.test(navigator.platform)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>0);
@@ -41,7 +43,7 @@
     lines.forEach(line=>line.classList.toggle('is-aimed',line.dataset.route===id));
   }
   function findNearest(x,y,el){
-    const exact=el instanceof Element?(el.closest('[data-branch]')?.dataset.branch||el.closest('[data-hit]')?.dataset.hit):null;
+    const exact=el instanceof Element?el.closest('[data-branch]')?.dataset.branch:null;
     if(exact)return exact;
     let min=Infinity,id=null;
     for(const node of nodes){
@@ -119,7 +121,7 @@
   }
   function drawScene(){
     if(!atlas)return;
-    const change=smooth(depth/2.45);
+    const change=smooth(depth/(2.45*routeDistance));
     const follow=(1-change)*.12;
     const scale=mapZoom*(1+change*.53);
     atlas.style.setProperty('--d',unitless(depth));
@@ -129,7 +131,7 @@
     atlas.style.setProperty('--approach-y',px(reduced.matches?0:-routeY*change*(1+change*.53)));
     atlas.style.setProperty('--map-scale',unitless(reduced.matches?mapZoom:scale));
     atlas.style.setProperty('--map-opacity',unitless(reduced.matches?(branch?0:1):1-change));
-    atlas.style.setProperty('--story-opacity',unitless(reduced.matches?(branch?1:0):smooth(depth/.65)));
+    atlas.style.setProperty('--story-opacity',unitless(reduced.matches?(branch?1:0):smooth(depth/(.78*routeDistance))));
     atlas.style.setProperty('--flare-x',px(sceneW*.5+routeX*(1-change)*.58+lookX*.13));
     atlas.style.setProperty('--flare-y',px(sceneH*.49+routeY*(1-change)*.58+lookY*.13));
     atlas.style.setProperty('--flare',unitless(.20+.75*smooth(depth/1.82)*(1-smooth((depth-4.9)/4))));
@@ -142,23 +144,24 @@
       r.style.setProperty('--ring-opacity',unitless((.26-i*.019)*(1-smooth((z-290)/360))));
     }
     if(branch){
-      const index=clamp(Math.floor((depth+.15)/3),0,2);
+      const index=clamp(Math.floor(depth/3),0,2);
       frames.forEach((frame,i)=>{
         const travel=depth-i*3;
         const focus=i===index;
         const sign=i%2?1:-1;
-        const approach=smooth(travel/3.2);
-        frame.style.setProperty('--fx',px((1-approach)*(sign*sceneW*.08+routeX*(1-change)*.34)+sign*sceneW*.032*smooth((travel-3.1)/2.3)));
-        frame.style.setProperty('--fy',px((1-approach)*sceneH*.029));
-        frame.style.setProperty('--fz',px(clamp((travel-1.6)*119,-890,875)));
-        frame.style.setProperty('--fr',((1-approach)*sign*4+travel*.32).toFixed(2)+'deg');
-        const arrival=smooth((travel+1.6)/1.98);
-        const departure=i===2?1:1-smooth((travel-2.45)/1.3);
-        const alpha=(.13+.87*arrival)*departure;
-        const readable=smooth((travel+.32)/.72)*(i===2?1:1-smooth((travel-2.20)/1.12));
+        const approach=smooth(travel/1.49);
+        const depart=i===2?0:smooth((travel-1.54)/1.44);
+        const x=(1-approach)*(sign*sceneW*.11+routeX*(1-change)*.25)+sign*sceneW*.55*depart;
+        const y=(1-approach)*sceneH*.08-sceneH*.185*depart;
+        const z=-650+approach*668+depart*492;
+        const alpha=focus?smooth(travel/.48)*(i===2?1:1-smooth((travel-2.11)/.77)):0;
+        frame.style.setProperty('--fx',px(x));
+        frame.style.setProperty('--fy',px(y));
+        frame.style.setProperty('--fz',px(z));
+        frame.style.setProperty('--fr',((1-approach)*sign*4+depart*sign*12).toFixed(2)+'deg');
         frame.style.setProperty('--frame-opacity',unitless(reduced.matches?(focus?1:0):alpha));
-        frame.style.setProperty('--text-alpha',unitless(reduced.matches?(focus?1:0):readable));
-        frame.style.setProperty('--stack',9-i);
+        frame.style.setProperty('--text-alpha',unitless(reduced.matches?(focus?1:0):smooth((travel-.23)/.69)));
+        frame.style.setProperty('--stack','5');
         frame.classList.toggle('is-current',focus);
         if(focusFrame!==index){frame.inert=!focus;frame.setAttribute('aria-hidden',String(!focus));}
       });
@@ -184,7 +187,7 @@
     const p=reduced.matches?1:1-Math.exp(-dt/(dragging?48:111));
     const look=reduced.matches?1:1-Math.exp(-dt/160);
     const planned=(goal-depth)*f;
-    depth+=reduced.matches?planned:clamp(planned,-dt*.0041,dt*.0041);panX=ease(panX,nextPanX,p);panY=ease(panY,nextPanY,p);mapZoom=ease(mapZoom,nextZoom,reduced.matches?1:1-Math.exp(-dt/(pinch?47:115)));
+    depth+=reduced.matches?planned:clamp(planned,-dt*.00255,dt*.00255);panX=ease(panX,nextPanX,p);panY=ease(panY,nextPanY,p);mapZoom=ease(mapZoom,nextZoom,reduced.matches?1:1-Math.exp(-dt/(pinch?47:115)));
     lookX=ease(lookX,aimX,look);lookY=ease(lookY,aimY,look);
     const more=Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>.009||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
     if(!more){depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
@@ -203,7 +206,7 @@
     routeX=target.left+target.width/2-rect.left-rect.width*.5;
     routeY=target.top+target.height/2-rect.top-rect.height*.49;
     aim(id);
-    branch=id;inspected=id;goal=clamp(amount,.55,max);focusFrame=-1;lastFrameLabel='';
+    branch=id;inspected=id;routeDistance=Number(node.dataset.distance)||1;goal=clamp(amount,.55,max);focusFrame=-1;lastFrameLabel='';
     film.replaceChildren(template.content.cloneNode(true));
     frames=[...film.querySelectorAll('.story-frame')];
     atlas.style.setProperty('--ray',template.dataset.color);
@@ -218,7 +221,7 @@
   function end(restoreFocus=false){
     const previous=branch;
     branch=null;depth=goal=0;focusFrame=-1;
-    routeX=routeY=0;
+    routeX=routeY=0;routeDistance=1;
     frames=[];film.replaceChildren();
     controls.hidden=true;
     camera.inert=false;
@@ -236,10 +239,32 @@
     atlas.hidden=false;
     atlas.classList.toggle('ios-direct',iosTouch);
     document.querySelectorAll('[data-atlas-jump]').forEach(a=>a.setAttribute('href','#atlas'));
+    function arm(value){
+      if(wheelArmed===value)return;
+      wheelArmed=value;
+      atlas.classList.toggle('is-wheel-armed',value);
+    }
+    function isMouseClick(e){return desktopPointer.matches&&(e.pointerType||pointerKind||'mouse')==='mouse'&&e.detail>0;}
     for(const node of nodes){
       node.addEventListener('focus',()=>aim(node.dataset.branch));
-      node.addEventListener('click',()=>{if(performance.now()>skipClick)select(node.dataset.branch,1.35,true);});
+      node.addEventListener('click',e=>{
+        if(performance.now()<=skipClick)return;
+        if(!isMouseClick(e))select(node.dataset.branch,1.35,true);
+      });
     }
+    stage.addEventListener('click',e=>{
+      if(!isMouseClick(e)||e.button!==0||performance.now()<=skipClick||!e.isTrusted)return;
+      if(e.target instanceof Element&&e.target.closest('a,.inspect-enter'))return;
+      arm(true);
+      stage.focus({preventScroll:true});
+    });
+    stage.addEventListener('pointerover',e=>{
+      if(e.pointerType==='mouse'&&e.target instanceof Element&&e.target.closest('[data-page-scroll]'))arm(false);
+    });
+    document.addEventListener('pointerdown',e=>{
+      if(!stage.contains(e.target))arm(false);
+    },{capture:true,passive:true});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')arm(false);});
     stage.addEventListener('pointermove',ev=>{
       if(pinch&&ev.pointerType==='touch')return;
       if(dragging&&ev.pointerId===dragging.id){
@@ -267,6 +292,7 @@
       }
     });
     stage.addEventListener('pointerdown',ev=>{
+      pointerKind=ev.pointerType;
       if(ev.pointerType==='mouse'&&ev.button===0&&!branch){
         dragging={id:ev.pointerId,x:ev.clientX,y:ev.clientY,px:nextPanX,py:nextPanY,moved:false};
       }else if(ev.pointerType==='touch'&&!pinch&&branch&&!(ev.target instanceof Element&&ev.target.closest('a,button'))){
@@ -287,6 +313,7 @@
     stage.addEventListener('pointercancel',release);
     stage.addEventListener('lostpointercapture',release);
     stage.addEventListener('pointerleave',ev=>{
+      if(ev.pointerType==='mouse')arm(false);
       if(!branch&&!dragging?.moved){aim(null);aimX=aimY=0;queue();release(ev);}
     });
     // WebKit can dispatch GestureEvent in addition to TouchEvent. One owner
@@ -402,12 +429,12 @@
     },{capture:true,passive:false});
     inspect?.querySelector('.inspect-enter')?.addEventListener('click',()=>{if(inspected&&performance.now()>skipClick)select(inspected,1.35,true);});
     atlas.addEventListener('wheel',e=>{
-      if(e.ctrlKey||e.metaKey)return;
+      if(e.ctrlKey||e.metaKey||!wheelArmed)return;
       const element=e.target instanceof Element?e.target:null;
       if(!element||!stage.contains(element)||element.closest('[data-page-scroll]'))return;
       // Only the flight field keeps wheel events at both limits.
       const bounds=stage.getBoundingClientRect();
-      if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+      if(desktopPointer.matches){
         const lane=parseFloat(getComputedStyle(stage.querySelector('.atlas-lane')).width)||0;
         if(e.clientX<bounds.left+lane||e.clientX>bounds.right-lane)return;
       }
@@ -505,46 +532,66 @@
     })
   }));
   const svgNS='http://www.w3.org/2000/svg';
+  const word='0101100001001111010101100100010101001110';
   const fibers=[...document.querySelectorAll('.fiber-route')].map((el,i)=>{
     const wire=el.querySelector('[data-fiber]');
     const stream=el.querySelector('.fiber-stream');
     const length=wire.getTotalLength();
-    const packets=Array.from({length:6},(_,j)=>{
+    const points=Array.from({length:161},(_,n)=>wire.getPointAtLength(length*n/160));
+    const xAt=y=>{
+      let lo=0,hi=points.length-1;
+      while(hi-lo>1){
+        const mid=(hi+lo)>>1;
+        if(points[mid].y<y)lo=mid;else hi=mid;
+      }
+      const a=points[lo],b=points[hi];
+      return b.y-a.y<.01?b.x:ease(a.x,b.x,clamp((y-a.y)/(b.y-a.y),0,1));
+    };
+    const packets=Array.from({length:16},()=>{
       const group=document.createElementNS(svgNS,'g');
       const trail=document.createElementNS(svgNS,'line');
       const dot=document.createElementNS(svgNS,'circle');
       const bit=document.createElementNS(svgNS,'text');
-      bit.textContent=((i*3+j+(j%3===0?1:0))%2).toString();
-      bit.setAttribute('y','-1.6');
-      dot.setAttribute('r',j%3===0?'1.75':'1.1');
-      group.append(trail,dot,bit);
-      stream.append(group);
-      return {group,trail,dot,bit,phase:(j/6+i*.117)%1};
+      bit.setAttribute('y','-1.1');dot.setAttribute('r','1.55');
+      group.append(trail,dot,bit);stream.append(group);
+      return {group,trail,dot,bit};
     });
-    return {el,wire,length,packets};
+    return {el,xAt,packets,extra:i*101};
   });
   let priorScroll=window.scrollY, scrollDirection=1;
   function paintFibers(vh){
-    const y=window.scrollY, diff=y-priorScroll;
+    const y=window.scrollY,diff=y-priorScroll;
     if(Math.abs(diff)>.05)scrollDirection=Math.sign(diff);
     priorScroll=y;
     for(const f of fibers){
       const bounds=f.el.getBoundingClientRect();
       if(bounds.bottom<0||bounds.top>vh||!bounds.width||!bounds.height)continue;
-      const bitX=96/bounds.width*(bounds.width<34?.86:1.04),bitY=360/bounds.height;
-      for(const {group,trail,dot,bit,phase} of f.packets){
-        // Position follows the page offset; it reverses immediately on reverse scroll.
-        const unit=((y*.00042+phase)%1+1)%1;
-        const d=f.length*unit;
-        const loc=f.wire.getPointAtLength(d);
-        const tail=f.wire.getPointAtLength(clamp(d-scrollDirection*9,0,f.length));
-        const alpha=smooth(unit/.09)*smooth((1-unit)/.09);
-        group.setAttribute('opacity',unitless(alpha*.83));
-        trail.setAttribute('x1',loc.x.toFixed(2));trail.setAttribute('y1',loc.y.toFixed(2));
-        trail.setAttribute('x2',tail.x.toFixed(2));trail.setAttribute('y2',tail.y.toFixed(2));
-        dot.setAttribute('cx',loc.x.toFixed(2));dot.setAttribute('cy',loc.y.toFixed(2));
-        const x=clamp(loc.x+(loc.x>64?-1:1)*6.8*bitX,12,84);
-        bit.setAttribute('transform','translate('+x.toFixed(2)+' '+loc.y.toFixed(2)+') scale('+bitX.toFixed(3)+' '+bitY.toFixed(3)+')');
+      const gx=96/bounds.width*(bounds.width<34?.88:1.04),gy=600/bounds.height;
+      const spacing=bounds.width<34?155:208;
+      // The cable moves with the document, while the light advances faster than it.
+      // That makes the visible signal go down on a down-scroll, and up on an up-scroll.
+      const drive=y*1.39+f.extra;
+      const first=Math.floor((-bounds.top-drive)/spacing)-1;
+      for(let j=0;j<f.packets.length;j++){
+        const {group,trail,dot,bit}=f.packets[j];
+        const k=first+j;
+        const local=drive+k*spacing;
+        const screen=local+bounds.top;
+        if(local<0||local>bounds.height||screen<-46||screen>vh+54){
+          group.setAttribute('opacity','0');continue;
+        }
+        const py=local*gy, x=f.xAt(py);
+        const ty=clamp(local-scrollDirection*(bounds.width<34?20:38),0,bounds.height)*gy;
+        const tx=f.xAt(ty);
+        const alpha=smooth(local/90)*smooth((bounds.height-local)/90);
+        const bx=clamp(x+(x>63?-1:1)*6.8*gx,13,83);
+        group.setAttribute('opacity',unitless(alpha*.90));
+        group.setAttribute('data-packet',String(k));
+        trail.setAttribute('x1',x.toFixed(2));trail.setAttribute('y1',py.toFixed(2));
+        trail.setAttribute('x2',tx.toFixed(2));trail.setAttribute('y2',ty.toFixed(2));
+        dot.setAttribute('transform','translate('+x.toFixed(2)+' '+py.toFixed(2)+') scale('+gx.toFixed(3)+' '+gy.toFixed(3)+')');
+        bit.textContent=word[(k%word.length+word.length)%word.length];
+        bit.setAttribute('transform','translate('+bx.toFixed(2)+' '+py.toFixed(2)+') scale('+gx.toFixed(3)+' '+gy.toFixed(3)+')');
       }
     }
   }

@@ -115,3 +115,23 @@
 @media(max-width:730px){.fiber-route{--fiber-width:24px}.fiber-projects,.fiber-method{right:calc(-1*var(--gutter) + 1px)}.fiber-depth{left:1px}.fiber-stream text{font-size:12px;stroke-width:1.25px}.fiber-stream line{stroke-width:1.22}.fiber-sheath{stroke-width:2.5}.fiber-core{stroke-width:.64}}
 @media(prefers-reduced-motion:reduce){.fiber-stream{display:none}.fiber-sheath{opacity:.08}.fiber-core{opacity:.32}}
 .fiber-stream text{font-size:9px}
+/* Broad scroll artwork deliberately bleeds beyond both sides of the viewport. */
+.scroll-sequence{width:118vw;margin-inline:-9vw;min-height:clamp(142px,23vw,300px)}
+.seq-field svg{width:100%;height:90%}.seq-label{left:calc(9vw + var(--gutter));right:calc(9vw + var(--gutter))}.seq-field{transform:translate3d(0,var(--sequence-rise),0) scale(calc(.83 + var(--sequence)*.21));opacity:calc(.12 + var(--sequence)*.88)}
+.seq-sun{box-shadow:0 0 58px 6px var(--seq-light)}
+.atlas-head-tools{display:inline-flex;align-items:center;gap:14px}.atlas-mode{display:none;color:#b9abd2;font-size:10px;letter-spacing:.025em;white-space:nowrap}.atlas-on{display:none}.atlas.is-wheel-armed .atlas-off{display:none}.atlas.is-wheel-armed .atlas-on{display:inline}.atlas.is-wheel-armed .atlas-mode{color:#d8ff87}.atlas.is-wheel-armed .atlas-mode::before{content:"";width:6px;height:6px;display:inline-block;background:currentColor;border-radius:50%;box-shadow:0 0 10px currentColor;margin:0 5px 1px 0}
+@media(hover:hover) and (pointer:fine){.atlas-mode{display:inline}.atlas:not(.is-wheel-armed) .atlas-stage:not(.is-dragging){cursor:default}.atlas:not(.is-wheel-armed) .atlas-stage .branch{cursor:pointer}.atlas-hint .atlas-on{color:#d8caed}}
+@media(max-width:600px){.scroll-sequence{min-height:126px}.seq-field svg{height:81%}}
+body{position:relative}
+.page-fibers{position:absolute;inset:0;pointer-events:none;overflow:clip;z-index:3}
+.page-fibers .fiber-route{--fiber-width:clamp(24px,5.75vw,94px);top:0;bottom:0;background:none;mask-image:linear-gradient(180deg,transparent 0%,#000 .9%,#000 99.1%,transparent 100%)}
+.fiber-run-left{left:clamp(0px,.35vw,6px);--fiber-glow:#c9afff;--fiber-edge:#766394}.fiber-run-right{right:clamp(0px,.35vw,6px);--fiber-glow:#c5f0ff;--fiber-edge:#5b819b}
+.page-fibers .fiber-core{stroke-width:.84;opacity:.65}.page-fibers .fiber-return{stroke-width:.65;opacity:.37}.page-fibers .fiber-sheath{stroke-width:3.3;opacity:.18}
+.page-fibers .fiber-stream line{stroke-width:1.55}.page-fibers text{font-weight:770}
+@media(max-width:730px){.page-fibers .fiber-route{--fiber-width:22px}.page-fibers .fiber-core{stroke-width:.69}.page-fibers .fiber-stream line{stroke-width:1.2}}
+.atlas-planet{width:calc(clamp(34px,5.9vw,85px)*var(--planet-size,1));filter:brightness(calc(.82 + var(--planet-size,1)*.18))}.branch.is-aimed .atlas-planet{filter:brightness(1.13)}
+@media(max-width:730px){.atlas-planet{width:calc(clamp(35px,8vw,55px)*var(--planet-size,1))}}
+@media(max-width:380px){.atlas-planet{width:calc(29px*var(--planet-size,1))}}
+.story-frame:not(.is-current){visibility:hidden!important;pointer-events:none!important}.story-frame.is-current{visibility:visible}.atlas-stage:has(.story-frame.is-current)::before{background:radial-gradient(ellipse 42% 60% at var(--flare-x,50%) var(--flare-y,50%),color-mix(in srgb,var(--ray) 21%,transparent),transparent 82%)}
+/* Clip the wide artwork at the viewport, without widening the document. */
+.scroll-sequence{width:100%;margin-inline:0;overflow:hidden}.seq-field{inset-inline:-9vw}.seq-label{left:var(--gutter);right:var(--gutter)}
