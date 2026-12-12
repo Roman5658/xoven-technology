@@ -19,9 +19,9 @@
     }
     // A critically damped response starts softly and carries the current rate
     // through consecutive wheel notches. The target still holds their exact distance.
-    const coast=Math.min(1,Math.max(0,(now-lastInput-54)/118));
-    const omega=.031;
-    const glideDt=dt*(1-.37*coast*coast*(3-2*coast));
+    const coast=Math.min(1,Math.max(0,(now-lastInput-28)/135));
+    const omega=.025;
+    const glideDt=dt*(1-.51*coast*coast*(3-2*coast));
     const offset=-amount;
     const impulse=velocity+omega*offset;
     const decay=Math.exp(-omega*glideDt);

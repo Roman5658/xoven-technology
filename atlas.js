@@ -184,29 +184,58 @@
   function drawStars(pose){
     if(!stars)return;
     const cx=sceneW*.5,cy=sceneH*.49;
-    const ox=(-lookX*.12-panX*.23-pose.starX*.24)*(reduced.matches?0:1);
-    const oy=(-lookY*.12-panY*.23-pose.starY*.24)*(reduced.matches?0:1);
+    const minSide=Math.min(sceneW,sceneH);
+    const ox=(-lookX*.45-panX*.49-pose.starX*.36)*(reduced.matches?0:1);
+    const oy=(-lookY*.45-panY*.49-pose.starY*.36)*(reduced.matches?0:1);
     const travel=reduced.matches?0:pose.travel;
     stars.setTransform(scaleFactor,0,0,scaleFactor,0,0);
     stars.clearRect(0,0,sceneW,sceneH);
     const stride=coarsePointer.matches?2:1;
+    // Three inclined orbital planes create a spatial reference behind the map.
+    // The thin back arc stays dim; the front arc catches light as it pivots.
+    const desk=desktopPointer.matches;
+    const lens=reduced.matches?0:1;
+    const depthFade=(1-smooth((travel-.42)/2.35));
+    if(depthFade>.025){
+      for(let i=0;i<3;i++){
+        const radius=minSide*(.28+i*.102);
+        const scale=1+travel*(.013+i*.052);
+        const tilt=[-.54,.22,.71][i]+(desk?lookX*.00128*lens:0);
+        const squeeze=[.46,.68,.39][i]+(desk?lookY*.0012*lens:0);
+        const layer=.055+i*.18;
+        const x=cx+ox*layer,y=cy+oy*layer;
+        const rgb=['157,204,255','186,147,255','166,239,214'][i];
+        stars.lineWidth=.8;
+        stars.beginPath();
+        stars.ellipse(x,y,radius*scale,radius*squeeze*scale,tilt,0,Math.PI*2);
+        stars.strokeStyle='rgba('+rgb+','+(depthFade*(i===1?.18:.12)).toFixed(3)+')';
+        stars.stroke();
+        stars.lineWidth=i===1?1.26:1.04;
+        stars.beginPath();
+        stars.ellipse(x,y,radius*scale,radius*squeeze*scale,tilt,.44+i*.27,2.38+i*.29);
+        stars.strokeStyle='rgba('+rgb+','+(depthFade*(i===1?.46:.30)).toFixed(3)+')';
+        stars.stroke();
+      }
+    }
     for(let i=0;i<cloud.length;i+=stride){
       const star=cloud[i];
-      const k=1+travel*(.064+star.l*.30);
-      const x=cx+(star.x*sceneW-cx)*k+ox*(.2+star.l);
-      const y=cy+(star.y*sceneH-cy)*k+oy*(.2+star.l);
+      const foreground=star.l**2.2;
+      const k=1+travel*(.042+foreground*.54);
+      const parallax=.075+foreground*1.35;
+      const x=cx+(star.x*sceneW-cx)*k+ox*parallax;
+      const y=cy+(star.y*sceneH-cy)*k+oy*parallax;
       if(x<-2||x>sceneW+2||y<-2||y>sceneH+2)continue;
-      const brightness=.20+star.l*.52;
+      const brightness=.17+star.l*.58;
       stars.strokeStyle=stars.fillStyle=star.l>.88?'rgba(181,221,255,'+brightness+')':'rgba(220,192,255,'+brightness+')';
       if(travel>.65&&star.l>.67){
-        const r=1+travel*2.15*star.s;
+        const r=1+travel*(1.9+foreground*5.2)*star.s;
         stars.beginPath();
         stars.moveTo(x,y);
         stars.lineTo(x-r*(x-cx)/Math.max(cx,1),y-r*(y-cy)/Math.max(cy,1));
         stars.lineWidth=.85+star.l*.36;
         stars.stroke();
       }else{
-        const r=.55+star.s*1.15;
+        const r=.48+star.s*(1+foreground*.86);
         stars.fillRect(x,y,r,r);
       }
     }
@@ -268,10 +297,14 @@
       atlas.style.setProperty('--ray','color-mix(in srgb, '+pendingRoute.oldTone+', '+pendingRoute.newTone+' '+mix.toFixed(2)+'%)');
     }
     for(let i=0;i<rings.length;i++){
-      const z=pose.travel*126-i*153-135, r=rings[i];
+      const z=pose.travel*145-i*177-225, r=rings[i];
       r.style.setProperty('--ring-z',px(z));
-      r.style.setProperty('--ring-spin',(6*i+pose.travel*4).toFixed(2)+'deg');
-      r.style.setProperty('--ring-opacity',unitless((.26-i*.019)*(1-smooth((z-290)/360))));
+      const range=clamp((i+1)/rings.length,0,1);
+      const shear=(1-range)*.43;
+      r.style.setProperty('--ring-spin',(7*i+pose.travel*4.8).toFixed(2)+'deg');
+      r.style.setProperty('--ring-x',px(-lookX*shear+(i-3)*11));
+      r.style.setProperty('--ring-y',px(-lookY*shear+(i-3)*5));
+      r.style.setProperty('--ring-opacity',unitless((.36-i*.024)*(1-smooth((z-245)/385))));
     }
     if(branch){
       filmDeck?.style.setProperty('--branch-progress',unitless(clamp(depth/max,0,1)));
@@ -323,13 +356,13 @@
   }
   function animate(now){
     raf=0;
-    const dt=last?Math.min(coarsePointer.matches?140:34,Math.max(1,now-last)):16;
+    const dt=last?Math.min(coarsePointer.matches?140:58,Math.max(1,now-last)):16;
     last=now;
     const wheelSpeed=wheelFlight?.speed??0;
     // Keep the first response as quick as before. After the last notch the
     // same bounded target settles more slowly; no extra flight or overshoot.
-    const wheelCoast=wheelFlight?smooth((now-wheelFlight.at-48)/125):0;
-    const easeTime=wheelFlight?ease(89,56,wheelSpeed)+wheelCoast*56:mobileDrive?50:285;
+    const wheelCoast=wheelFlight?smooth((now-wheelFlight.at-24)/138):0;
+    const easeTime=wheelFlight?ease(106,73,wheelSpeed)+wheelCoast*119:mobileDrive?50:285;
     const rate=wheelFlight?ease(.0028,.0092,wheelSpeed):mobileDrive?Infinity:.0027;
     const f=reduced.matches?1:1-Math.exp(-dt/easeTime);
     const p=reduced.matches?1:1-Math.exp(-dt/(dragging?48:111));
@@ -370,7 +403,7 @@
         end(film.contains(document.activeElement)||controls.contains(document.activeElement));
       }
     }
-    const more=!!(pendingRoute||cameraCarry)||Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>(wheelFlight?.sign ? .005 : .009)||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
+    const more=!!(pendingRoute||cameraCarry)||Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>(wheelFlight?.sign ? .003 : .009)||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
     if(!more){mobileDrive=false;depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
     if(!branch&&!reduced.matches&&desktopPointer.matches)paintOrbits(now,false,true);
     drawScene();
@@ -1004,7 +1037,7 @@
       const rx=bx-50,ry=by-49;
       // Near and far bodies move at different rates without tilting their labels.
       // Route wires use the very same projected coordinates as the buttons.
-      const cameraDepth=staticMode||!desktopPointer.matches?0:clamp((1.39-distance)/.55,0,1)*.32;
+      const cameraDepth=staticMode||!desktopPointer.matches?0:clamp((1.39-distance)/.55,0,1)*.51;
       const dx=lookX*cameraDepth/sceneW*100,dy=lookY*cameraDepth/sceneH*100;
       const x=bx+(staticMode?0:rx*(Math.cos(phase)-1)*.025-ry*Math.sin(phase)*.078)+dx;
       const y=by+(staticMode?0:ry*(Math.cos(phase)-1)*.019+rx*Math.sin(phase)*.114)+dy;
