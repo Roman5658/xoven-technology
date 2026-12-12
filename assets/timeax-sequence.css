@@ -1,0 +1,32 @@
+/* Timeax is scenery in the atlas, not an inset screen. */
+.film-deck[data-project="timeax"] .tx-scene{
+ position:absolute;z-index:2;inset:1% 4% 24%;pointer-events:none;overflow:visible;
+}
+.tx-scene .tx-stage{display:block;width:100%;height:100%;overflow:visible}
+.atlas .film-deck[data-project="timeax"] .tx-caption-frame{
+ align-self:end;width:min(78%,730px);margin-bottom:clamp(35px,8.5svh,78px);
+ background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;
+}
+.atlas .tx-caption-frame :is(.frame-head,.frame-caption){
+ background:transparent;border:0;text-shadow:0 2px 6px #050a19,0 6px 26px #050a19;
+ padding:0;
+}
+.atlas .tx-caption-frame .frame-head{justify-content:flex-start;gap:12px;margin-bottom:8px;color:#dcffb1}
+.atlas .tx-caption-frame .frame-caption{min-height:0}
+.atlas .tx-caption-frame .tx-caption-spacer{height:0;background:none;border:0}
+.tx-title{font:650 30px/1 system-ui,sans-serif;letter-spacing:-.035em;fill:#edfdfb}
+.tx-label{font:650 16px/1.1 var(--mono,monospace);letter-spacing:.11em;fill:#a4f6df}
+.tx-day{font:600 19px/1 var(--mono,monospace);fill:#defff2}
+.tx-device-name{font:italic 780 24px/1 system-ui,sans-serif;letter-spacing:.045em;fill:#f1fff8}
+.tx-clock{font:750 36px/1 var(--mono,monospace);letter-spacing:-.05em;fill:#f4fffb}
+.tx-status{font:650 16px/1 system-ui,sans-serif;fill:#abfada;text-anchor:middle}
+.tx-pill{font:650 23px/1 var(--mono,monospace);fill:#defcf1}
+.tx-ink{filter:url(#tx-screen-ink)}
+.tx-floating{filter:drop-shadow(0 10px 20px #0008)}
+@media(max-width:730px){
+ .film-deck[data-project="timeax"] .tx-scene{inset:8% 0 25%}
+ .atlas .film-deck[data-project="timeax"] .tx-caption-frame{width:min(86%,510px);margin-bottom:clamp(37px,9svh,61px)}
+ .tx-label{font-size:22px;letter-spacing:.05em}
+ .tx-status{font-size:23px}
+ .tx-day{font-size:22px}
+}
