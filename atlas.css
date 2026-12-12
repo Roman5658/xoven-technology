@@ -135,3 +135,12 @@ body{position:relative}
 .story-frame:not(.is-current){visibility:hidden!important;pointer-events:none!important}.story-frame.is-current{visibility:visible}.atlas-stage:has(.story-frame.is-current)::before{background:radial-gradient(ellipse 42% 60% at var(--flare-x,50%) var(--flare-y,50%),color-mix(in srgb,var(--ray) 21%,transparent),transparent 82%)}
 /* Clip the wide artwork at the viewport, without widening the document. */
 .scroll-sequence{width:100%;margin-inline:0;overflow:hidden}.seq-field{inset-inline:-9vw}.seq-label{left:var(--gutter);right:var(--gutter)}
+
+/* A restrained crescent and grazing highlight round the planets without tilting the labels. */
+.atlas-planet::before{
+ content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+ background:radial-gradient(ellipse at 29% 21%,#fff5 0%,#fff0 39%),
+ radial-gradient(ellipse at 64% 52%,transparent 42%,#08091c85 91%);
+ box-shadow:inset 1px 2px 3px #ffffff38,inset -4px -6px 9px #08091763;
+}
+.atlas-planet>svg{position:relative;z-index:1}

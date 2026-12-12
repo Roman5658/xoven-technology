@@ -192,14 +192,14 @@
     const stride=coarsePointer.matches?2:1;
     for(let i=0;i<cloud.length;i+=stride){
       const star=cloud[i];
-      const k=1+travel*(.095+star.l*.22);
+      const k=1+travel*(.064+star.l*.30);
       const x=cx+(star.x*sceneW-cx)*k+ox*(.2+star.l);
       const y=cy+(star.y*sceneH-cy)*k+oy*(.2+star.l);
       if(x<-2||x>sceneW+2||y<-2||y>sceneH+2)continue;
       const brightness=.20+star.l*.52;
       stars.strokeStyle=stars.fillStyle=star.l>.88?'rgba(181,221,255,'+brightness+')':'rgba(220,192,255,'+brightness+')';
       if(travel>.65&&star.l>.67){
-        const r=1+travel*1.9*star.s;
+        const r=1+travel*2.15*star.s;
         stars.beginPath();
         stars.moveTo(x,y);
         stars.lineTo(x-r*(x-cx)/Math.max(cx,1),y-r*(y-cy)/Math.max(cy,1));
@@ -326,7 +326,10 @@
     const dt=last?Math.min(coarsePointer.matches?140:34,Math.max(1,now-last)):16;
     last=now;
     const wheelSpeed=wheelFlight?.speed??0;
-    const easeTime=wheelFlight?ease(89,56,wheelSpeed):mobileDrive?50:285;
+    // Keep the first response as quick as before. After the last notch the
+    // same bounded target settles more slowly; no extra flight or overshoot.
+    const wheelCoast=wheelFlight?smooth((now-wheelFlight.at-48)/125):0;
+    const easeTime=wheelFlight?ease(89,56,wheelSpeed)+wheelCoast*56:mobileDrive?50:285;
     const rate=wheelFlight?ease(.0028,.0092,wheelSpeed):mobileDrive?Infinity:.0027;
     const f=reduced.matches?1:1-Math.exp(-dt/easeTime);
     const p=reduced.matches?1:1-Math.exp(-dt/(dragging?48:111));
@@ -367,8 +370,9 @@
         end(film.contains(document.activeElement)||controls.contains(document.activeElement));
       }
     }
-    const more=!!(pendingRoute||cameraCarry)||Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>.009||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
+    const more=!!(pendingRoute||cameraCarry)||Math.abs(mapZoom-nextZoom)>.002||Math.abs(goal-depth)>(wheelFlight?.sign ? .005 : .009)||Math.abs(panX-nextPanX)>.18||Math.abs(panY-nextPanY)>.18||Math.abs(lookX-aimX)>.25||Math.abs(lookY-aimY)>.25;
     if(!more){mobileDrive=false;depth=goal;panX=nextPanX;panY=nextPanY;mapZoom=nextZoom;lookX=aimX;lookY=aimY;last=0;}
+    if(!branch&&!reduced.matches&&desktopPointer.matches)paintOrbits(now,false,true);
     drawScene();
     if(more)queue();
   }
@@ -858,7 +862,7 @@
         const [ax,ay]=points[i-1],[bx,by]=points[i];
         segments.push({ax,ay,bx,by,x:(ax+bx)/2,y:(ay+by)/2});
       }
-      return [{color,segments,thin:path.classList.contains('fiber-return')}];
+      return [{color,segments,thin:path.classList.contains('fiber-return')||!!path.closest('.wire-branch')}];
     });
     fiberSurge.dataset.pulsePaths=String(cableGeometry.length);
   }
@@ -978,20 +982,39 @@
     bits.setAttribute('class','orbit-binary');
     bits.style.setProperty('--tone',node.style.getPropertyValue('--tone'));
     line.parentElement.append(burst,bits);
-    return {node,line,hit,diode,burst,bits,i};
+    const coordinates=getComputedStyle(node);
+    const distance=Number(node.dataset.distance)||1;
+    return {node,line,hit,diode,burst,bits,i,distance,orbit:'',
+      bx:parseFloat(coordinates.getPropertyValue('--x')),by:parseFloat(coordinates.getPropertyValue('--y'))};
   }).filter(Boolean);
-  function paintOrbits(now,baseOnly=false){
+  function resizeOrbitOrigins(){
+    for(const orbit of orbitParts){
+      const xy=getComputedStyle(orbit.node);
+      orbit.bx=parseFloat(xy.getPropertyValue('--x'));
+      orbit.by=parseFloat(xy.getPropertyValue('--y'));
+    }
+  }
+  addEventListener('resize',resizeOrbitOrigins,{passive:true});
+  function paintOrbits(now,baseOnly=false,positionOnly=false){
     if(branch&&!baseOnly)return;
     const staticMode=reduced.matches;
-    for(const {node,line,hit,diode,burst,bits,i} of orbitParts){
-      const xy=getComputedStyle(node), bx=parseFloat(xy.getPropertyValue('--x')), by=parseFloat(xy.getPropertyValue('--y'));
+    for(const orbit of orbitParts){
+      const {node,line,hit,diode,burst,bits,i,bx,by,distance}=orbit;
       const phase=now*.00018*(1+i*.047)+i*1.7;
       const rx=bx-50,ry=by-49;
-      const x=bx+(staticMode?0:rx*(Math.cos(phase)-1)*.025-ry*Math.sin(phase)*.078);
-      const y=by+(staticMode?0:ry*(Math.cos(phase)-1)*.019+rx*Math.sin(phase)*.114);
-      node.style.setProperty('--orbit-x',unitless(x)+'%');node.style.setProperty('--orbit-y',unitless(y)+'%');
-      const path='M50 49L'+unitless(x)+' '+unitless(y);
-      line.setAttribute('d',path);hit?.setAttribute('d',path);burst.setAttribute('d',path);
+      // Near and far bodies move at different rates without tilting their labels.
+      // Route wires use the very same projected coordinates as the buttons.
+      const cameraDepth=staticMode||!desktopPointer.matches?0:clamp((1.39-distance)/.55,0,1)*.32;
+      const dx=lookX*cameraDepth/sceneW*100,dy=lookY*cameraDepth/sceneH*100;
+      const x=bx+(staticMode?0:rx*(Math.cos(phase)-1)*.025-ry*Math.sin(phase)*.078)+dx;
+      const y=by+(staticMode?0:ry*(Math.cos(phase)-1)*.019+rx*Math.sin(phase)*.114)+dy;
+      const sx=unitless(x),sy=unitless(y),path='M50 49L'+sx+' '+sy;
+      if(orbit.orbit!==path){
+        orbit.orbit=path;
+        node.style.setProperty('--orbit-x',sx+'%');node.style.setProperty('--orbit-y',sy+'%');
+        line.setAttribute('d',path);hit?.setAttribute('d',path);burst.setAttribute('d',path);
+      }
+      if(positionOnly)continue;
       burst.style.opacity='0';
       const k=(now/(30+i*3)+i*6)%100, along=staticMode?.5:.08+k*.0082;
       diode?.setAttribute('cx',unitless(ease(50,x,along)));diode?.setAttribute('cy',unitless(ease(49,y,along)));

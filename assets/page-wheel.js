@@ -1,10 +1,10 @@
 (() => {
   const fine=matchMedia('(hover:hover) and (pointer:fine)');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  let frame=0,last=0,target=0,position=0,lastWritten=0,velocity=0;
+  let frame=0,last=0,target=0,position=0,lastWritten=0,velocity=0,lastInput=0,direction=0;
   function stop(){
     if(frame)cancelAnimationFrame(frame);
-    frame=0;last=0;velocity=0;
+    frame=0;last=0;velocity=0;direction=0;
   }
   function paint(now){
     frame=0;
@@ -13,18 +13,20 @@
     // Trust native scrolling/anchors if something else moved the document.
     if(Math.abs(scrollY-lastWritten)>4){stop();return;}
     const amount=target-position;
-    if(Math.abs(amount)<.6){
+    if(Math.abs(amount)<.42&&Math.abs(velocity)<.035){
       window.scrollTo({top:target,behavior:'instant'});
-      lastWritten=scrollY;last=0;velocity=0;return;
+      lastWritten=scrollY;last=0;velocity=0;direction=0;return;
     }
     // A critically damped response starts softly and carries the current rate
     // through consecutive wheel notches. The target still holds their exact distance.
+    const coast=Math.min(1,Math.max(0,(now-lastInput-54)/118));
     const omega=.031;
+    const glideDt=dt*(1-.37*coast*coast*(3-2*coast));
     const offset=-amount;
     const impulse=velocity+omega*offset;
-    const decay=Math.exp(-omega*dt);
-    const advanced=(offset+impulse*dt)*decay;
-    velocity=(velocity-omega*impulse*dt)*decay;
+    const decay=Math.exp(-omega*glideDt);
+    const advanced=(offset+impulse*glideDt)*decay;
+    velocity=(velocity-omega*impulse*glideDt)*decay;
     position=(Math.sign(advanced)!==Math.sign(offset))?target:target+advanced;
     window.scrollTo({top:position,behavior:'instant'});
     lastWritten=scrollY;
@@ -48,10 +50,14 @@
     const bottom=Math.max(0,document.documentElement.scrollHeight-innerHeight);
     const y=scrollY;
     if(!frame||Math.abs(y-lastWritten)>4){position=y;target=y;lastWritten=y;last=0;velocity=0;}
+    const sign=Math.sign(amount);
+    // Drop remaining distance when a notch reverses, even if the new notch
+    // would otherwise be smaller than the old backlog.
+    if(direction&&sign!==direction){target=position=y;lastWritten=y;velocity=0;}
     const next=Math.max(0,Math.min(bottom,target+amount));
     if(!frame&&next===y)return;
     if(Math.sign(next-position)!==Math.sign(target-position))velocity=0;
-    target=next;
+    target=next;lastInput=performance.now();direction=sign;
     e.preventDefault();
     if(!frame)frame=requestAnimationFrame(paint);
   },{passive:false});
