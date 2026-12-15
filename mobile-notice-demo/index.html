@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#e1ae20">
+<title>Powiadomienia na telefonie · demo UX</title>
+<link rel="stylesheet" href="style.css?v=4">
+<body>
+<header class="mast"><div><strong>wybieram<br><span>toruń</span></strong><span class="stamp">PROTOTYP UX</span></div></header>
+<main>
+<section class="intro" aria-labelledby="title">
+<p class="eyebrow">MOBILNY WIDOK · DEMO</p><h1 id="title">Powiadomienia na telefonie</h1>
+<p>Otwórz dzwonek i porównaj widoki na własnym ekranie.</p>
+<div class="modes" role="group" aria-label="Wybór widoku">
+<button type="button" data-mode="original" aria-pressed="false">Przed</button><button type="button" data-mode="gesture" aria-pressed="true">Z gestem</button><button type="button" data-mode="wrap" aria-pressed="false">Dopasowany</button>
+</div>
+<p class="caption" id="caption">Dwa palce na wiadomości poruszają kartą. Dwa złote uchwyty obracają cały panel.</p>
+</section>
+<section class="dashboard" id="dashboard" aria-labelledby="dash-title">
+<div class="topbar"><svg class="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2c2.8 2.4 5 3.2 9 4v5c0 5-2.7 8.7-9 11-6.3-2.3-9-6-9-11V6c4-.8 6.2-1.6 9-4Z"/><path d="M12 7v5m0 3v1"/></svg>
+<button type="button" id="bell" class="bell" aria-label="Otwórz powiadomienia" aria-expanded="false" aria-controls="notice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9 0 .6.4 1 1 1h16c.6 0 1-.4 1-1 0-2-3-2-3-9Zm-8 12a2 2 0 0 0 4 0"/></svg><span id="badge" aria-hidden="true">1</span></button><span class="avatar" aria-hidden="true">DE</span></div>
+<h2 id="dash-title">Pulpit</h2>
+<div class="tiles">
+<article><span class="ico mint" aria-hidden="true">↗</span><div>Przychód (ost. miesiąc)<b>0,00 zł</b><small>miesiąc demonstracyjny</small></div></article>
+<article><span class="ico rose" aria-hidden="true">↘</span><div>Koszty (ost. miesiąc)<b>0,00 zł</b><small>miesiąc demonstracyjny</small></div></article>
+<article><span class="ico sand" aria-hidden="true">▤</span><div>Prognoza dochodu<b>0,00 zł</b><small>PIT 0,00 zł · VAT 0,00 zł</small></div></article>
+<article><span class="ico sky" aria-hidden="true">◷</span><div>Czas konsultacji<b>40</b></div></article>
+</div>
+</section>
+<footer>Przykładowe dane. To niezależny prototyp, nie oficjalny portal.</footer>
+</main>
+<div id="layer" hidden>
+<div id="mask"><section id="notice" role="region" aria-labelledby="notice-title">
+<div class="notice-head"><h2 id="notice-title">Powiadomienia</h2><button class="mark" id="mark" type="button">Przeczytane</button></div>
+<div class="panel-rail" role="group" aria-label="Uchwyty obrotu panelu"><button type="button" class="panel-grip" id="grip-a" aria-label="Lewy uchwyt obrotu panelu"><span aria-hidden="true"></span></button><span>Cały panel</span><button type="button" class="panel-grip" id="grip-b" aria-label="Prawy uchwyt obrotu panelu"><span aria-hidden="true"></span></button></div>
+<article class="entry"><h3>Nowa wiadomość w konsultacji</h3><time>17 godzin temu<span id="unread"></span></time><p>Konsultant dodał wiadomość do przykładowej konsultacji. W kolejnym kroku znajdziesz plan spotkania i listę materiałów do przygotowania.</p></article>
+<article class="entry"><h3>Materiały po spotkaniu</h3><time>4 dni temu</time><p>Udostępniono krótkie podsumowanie i harmonogram kolejnych konsultacji.</p></article>
+<article class="entry"><h3>Przypomnienie o konsultacji</h3><time>6 dni temu</time><p>Sprawdź termin następnego spotkania w swoim harmonogramie.</p></article>
+<div class="notice-foot"><button type="button" id="close">Zamknij powiadomienia</button></div>
+</section></div>
+<div id="float-card" role="region" aria-label="Wyjęte powiadomienie" aria-describedby="return-hint" tabindex="0" hidden></div>
+<div id="coach" hidden aria-hidden="true"><svg viewBox="0 0 132 116"><g class="tray"><rect x="28" y="34" width="76" height="48" rx="8"/><path d="M45 51h42M45 59h42m-42 8h26"/><circle class="tip" cx="30" cy="58" r="13"/><circle class="tip" cx="102" cy="58" r="13"/><circle class="dot" cx="30" cy="58" r="6"/><circle class="dot" cx="102" cy="58" r="6"/></g><path class="arc" d="M108 30c-6-10-17-16-30-18m0 0 9-5m-9 5 7 8"/></svg><strong>Chwyć wiadomość dwoma palcami</strong><small>Przesuń, obróć lub rozsuń palce</small></div>
+<div id="controls" hidden aria-label="Przyciski zastępujące gest"><button type="button" id="rotate" aria-label="Obróć powiadomienie o 90 stopni">↻ <span>Obróć</span></button><button type="button" id="smaller" aria-label="Zmniejsz wiadomość">−</button><button type="button" id="larger" aria-label="Powiększ wiadomość">+</button><button type="button" id="reset">Reset</button><button type="button" id="replay" aria-label="Powtórz animację gestu">Pokaż gest</button><button type="button" id="exit">Zamknij</button></div>
+</div>
+<script src="demo.js?v=3" type="module"></script>
+</body></html>
