@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#e1ae20">
 <title>Powiadomienia na telefonie · demo UX</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <body>
 <header class="mast"><div><strong>wybieram<br><span>toruń</span></strong><span class="stamp">PROTOTYP UX</span></div></header>
 <main>
@@ -14,7 +14,7 @@
 <div class="modes" role="group" aria-label="Wybór widoku">
 <button type="button" data-mode="original" aria-pressed="false">Przed</button><button type="button" data-mode="gesture" aria-pressed="true">Z gestem</button><button type="button" data-mode="wrap" aria-pressed="false">Dopasowany</button>
 </div>
-<p class="caption" id="caption">Dwa palce na wiadomości poruszają kartą. Dwa złote uchwyty obracają cały panel.</p>
+<p class="caption" id="caption">Dwa palce na wiadomości poruszają kartą. Dotknij, by otworzyć treść. Dwa złote uchwyty obracają cały panel.</p>
 </section>
 <section class="dashboard" id="dashboard" aria-labelledby="dash-title">
 <div class="topbar"><svg class="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2c2.8 2.4 5 3.2 9 4v5c0 5-2.7 8.7-9 11-6.3-2.3-9-6-9-11V6c4-.8 6.2-1.6 9-4Z"/><path d="M12 7v5m0 3v1"/></svg>
@@ -38,9 +38,14 @@
 <article class="entry"><h3>Przypomnienie o konsultacji</h3><time>6 dni temu</time><p>Sprawdź termin następnego spotkania w swoim harmonogramie.</p></article>
 <div class="notice-foot"><button type="button" id="close">Zamknij powiadomienia</button></div>
 </section></div>
-<div id="float-card" role="region" aria-label="Wyjęte powiadomienie" aria-describedby="return-hint" tabindex="0" hidden></div>
+<div id="float-card" role="button" aria-haspopup="dialog" aria-label="Otwórz wyjęte powiadomienie" aria-describedby="return-hint" tabindex="0" hidden></div>
 <div id="coach" hidden aria-hidden="true"><svg viewBox="0 0 132 116"><g class="tray"><rect x="28" y="34" width="76" height="48" rx="8"/><path d="M45 51h42M45 59h42m-42 8h26"/><circle class="tip" cx="30" cy="58" r="13"/><circle class="tip" cx="102" cy="58" r="13"/><circle class="dot" cx="30" cy="58" r="6"/><circle class="dot" cx="102" cy="58" r="6"/></g><path class="arc" d="M108 30c-6-10-17-16-30-18m0 0 9-5m-9 5 7 8"/></svg><strong>Chwyć wiadomość dwoma palcami</strong><small>Przesuń, obróć lub rozsuń palce</small></div>
 <div id="controls" hidden aria-label="Przyciski zastępujące gest"><button type="button" id="rotate" aria-label="Obróć powiadomienie o 90 stopni">↻ <span>Obróć</span></button><button type="button" id="smaller" aria-label="Zmniejsz wiadomość">−</button><button type="button" id="larger" aria-label="Powiększ wiadomość">+</button><button type="button" id="reset">Reset</button><button type="button" id="replay" aria-label="Powtórz animację gestu">Pokaż gest</button><button type="button" id="exit">Zamknij</button></div>
 </div>
-<script src="demo.js?v=3" type="module"></script>
+<dialog id="details" aria-labelledby="detail-title">
+ <div class="detail-head"><div class="detail-label">POWIADOMIENIE · PRZYKŁAD</div><button id="detail-close" type="button" aria-label="Zamknij szczegóły" autofocus>×</button></div>
+ <h2 id="detail-title"></h2><p id="detail-time" class="detail-time"></p>
+ <p id="detail-text"></p><p id="detail-extra"></p>
+</dialog>
+<script src="demo.js?v=5" type="module"></script>
 </body></html>

@@ -1,11 +1,33 @@
 import {limit,turn,pair,size,fit,rotateAt,pinch} from './geometry.mjs?v=2';
 const $=id=>document.getElementById(id);
 const bell=$('bell'), notice=$('notice'), mask=$('mask'), layer=$('layer'), dashboard=$('dashboard'), coach=$('coach'), controls=$('controls'), card=$('float-card');
-const captions={original:'Porównanie: na wąskim ekranie lewa krawędź powiadomienia jest ucięta.',gesture:'Dwa palce na wiadomości poruszają kartą. Dwa złote uchwyty obracają cały panel.',wrap:'Treść zawija się i mieści w pionie, bez gestu i bez obracania telefonu.'};
+const captions={original:'Porównanie: na wąskim ekranie lewa krawędź powiadomienia jest ucięta.',gesture:'Dwa palce na wiadomości poruszają kartą. Dotknij, by otworzyć treść. Dwa złote uchwyty obracają cały panel.',wrap:'Treść zawija się i mieści w pionie, bez gestu i bez obracania telefonu.'};
 let mode='gesture', previous, state, selected=null, pending=null, animated=false, timer, frame;
 const points=new Map();
 const panelPoints=new Map(), grips=[$('grip-a'),$('grip-b')];
-let panelPose=null, panelPair=null, cardTouch=null, ignoreTap=0;
+let panelPose=null, panelPair=null, singleTouch=null, ignoreTap=0;
+const details=$('details'), detailTitle=$('detail-title'), detailTime=$('detail-time'), detailText=$('detail-text'), detailExtra=$('detail-extra');
+let detailTrigger=null;
+const extra=[
+ 'Na spotkaniu omówimy plan działania, terminy i kolejne kroki. Przygotuj krótką listę pytań oraz materiały, które chcesz pokazać konsultantowi.',
+ 'Zajrzyj do podsumowania przed kolejną konsultacją. Zapisz tematy, do których chcesz wrócić, i sprawdź terminy w harmonogramie.',
+ 'Przed rozmową przygotuj pytania i sprawdź godzinę spotkania. Jeśli termin Ci nie odpowiada, skontaktuj się z organizatorem.'
+];
+function showDetails(entry,trigger){
+ if(!entry||details.open)return;
+ detailTitle.textContent=entry.querySelector('h3').textContent;
+ detailTime.textContent=entry.querySelector('time').textContent.trim();
+ detailText.textContent=entry.querySelector('p').textContent;
+ detailExtra.textContent=extra[Number(entry.dataset.demoIndex)]??'';
+ detailTrigger=trigger; stopCoach();
+ details.showModal();
+ $('detail-close').focus({preventScroll:true});
+}
+$('detail-close').addEventListener('click',()=>details.close());
+details.addEventListener('close',()=>{if(!layer.hidden&&detailTrigger?.isConnected)detailTrigger.focus({preventScroll:true});detailTrigger=null;});
+for(const [i,entry] of [...notice.querySelectorAll('.entry')].entries()){
+ entry.dataset.demoIndex=i;entry.tabIndex=0;entry.setAttribute('role','button');entry.setAttribute('aria-haspopup','dialog');
+}
 const baseRect=()=>notice.getBoundingClientRect();
 const viewport=()=>({w:document.documentElement.clientWidth,h:window.innerHeight});
 const from=e=>({x:e.clientX,y:e.clientY});
@@ -47,7 +69,7 @@ function layout(){
  mask.classList.toggle('clipped',!wrap);
 }
 function restoreCard(){
- points.clear();previous=null;pending=null;state=null;cardTouch=null;selected?.classList.remove('lifted');selected=null;card.hidden=true;card.replaceChildren();
+ points.clear();previous=null;pending=null;state=null;singleTouch=null;selected?.classList.remove('lifted');selected=null;card.hidden=true;card.replaceChildren();
  if(!panelPair)layer.classList.remove('dragging');
 }
 function reset(){
@@ -70,8 +92,8 @@ function close(refocus=false){
 }
 for(const button of document.querySelectorAll('.modes button'))button.addEventListener('click',()=>select(button.dataset.mode));
 bell.addEventListener('click',()=>layer.hidden?open():close());
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!layer.hidden){e.preventDefault();close(true)}});
-document.addEventListener('pointerdown',e=>{if(layer.hidden||notice.contains(e.target)||card.contains(e.target)||controls.contains(e.target)||bell.contains(e.target)||e.target.closest('.modes'))return;close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!layer.hidden&&!details.open){e.preventDefault();close(true)}});
+document.addEventListener('pointerdown',e=>{if(layer.hidden||details.open||notice.contains(e.target)||card.contains(e.target)||controls.contains(e.target)||bell.contains(e.target)||e.target.closest('.modes'))return;close()});
 $('close').addEventListener('click',()=>close(true));$('exit').addEventListener('click',()=>close(true));
 function read(){ $('badge').hidden=true;$('unread').hidden=true;card.querySelector('.copied-unread')?.setAttribute('hidden',''); }
 $('mark').addEventListener('click',read);
@@ -83,9 +105,9 @@ function lift(entry){
  selected?.classList.remove('lifted');
  const {w}=viewport(), rect=entry.getBoundingClientRect(), clone=entry.cloneNode(true);
  const indicator=clone.querySelector('#unread');if(indicator){indicator.removeAttribute('id');indicator.className='copied-unread';}
- clone.classList.remove('lifted');
+ clone.classList.remove('lifted');clone.removeAttribute('tabindex');clone.removeAttribute('role');clone.removeAttribute('aria-haspopup');
  card.style.width=Math.max(145,Math.min(384,w-22,entry.offsetWidth+14))+'px';
- const hint=document.createElement('p');hint.id='return-hint';hint.textContent='Dotknij, aby odłożyć wiadomość';
+ const hint=document.createElement('p');hint.id='return-hint';hint.textContent='Dotknij, aby otworzyć treść';
  card.replaceChildren(clone,hint);card.hidden=false;selected=entry;entry.classList.add('lifted');
  state={x:rect.left+rect.width/2,y:rect.top+rect.height/2,a:panelPose?.a??0,s:panelPose?.s??1};
  stopCoach();paint();
@@ -105,12 +127,12 @@ function start(e){
  const entry=e.currentTarget===card?selected:e.target.closest('.entry');
  if(!entry||points.size>0&&entry!==pending)return;
  pending=entry;points.set(e.pointerId,from(e));e.currentTarget.setPointerCapture(e.pointerId);
- if(e.currentTarget===card&&points.size===1){cardTouch={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};}
- if(points.size===2){cardTouch=null;ignoreTap=performance.now()+450;previous=pair(...points.values());stopCoach();layer.classList.add('dragging');}
+ if(points.size===1){singleTouch={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,trigger:e.currentTarget===card?card:entry};}
+ if(points.size===2){singleTouch=null;ignoreTap=performance.now()+450;previous=pair(...points.values());stopCoach();layer.classList.add('dragging');}
 }
 function move(e){
  if(!points.has(e.pointerId))return;points.set(e.pointerId,from(e));
- if(cardTouch?.id===e.pointerId&&Math.hypot(e.clientX-cardTouch.x,e.clientY-cardTouch.y)>9)cardTouch.moved=true;
+ if(singleTouch?.id===e.pointerId&&Math.hypot(e.clientX-singleTouch.x,e.clientY-singleTouch.y)>9)singleTouch.moved=true;
  if(!previous||points.size!==2)return;
  const p=pair(...points.values()), d=Math.abs(turn(p.a-previous.a));
  if(d<.003&&Math.abs(p.gap-previous.gap)<.8&&Math.hypot(p.x-previous.x,p.y-previous.y)<.8)return;
@@ -120,15 +142,25 @@ function move(e){
 }
 function end(e){
  if(!points.has(e.pointerId))return;
- if(previous||cardTouch?.moved)ignoreTap=performance.now()+450;
- if(e.type==='pointerup'&&points.size===1&&cardTouch?.id===e.pointerId&&!cardTouch.moved){
-   restoreCard();return;
- }
- if(cardTouch?.id===e.pointerId)cardTouch=null;
+ const tap=e.type==='pointerup'&&points.size===1&&singleTouch?.id===e.pointerId&&!singleTouch.moved&&Math.hypot(e.clientX-singleTouch.x,e.clientY-singleTouch.y)<=9?singleTouch:null;
+ const entry=pending;
+ if(previous||singleTouch?.moved||tap)ignoreTap=performance.now()+450;
+ if(singleTouch?.id===e.pointerId)singleTouch=null;
  points.delete(e.pointerId);previous=null;if(!points.size)pending=null;layer.classList.remove('dragging');
+ if(tap)showDetails(entry,tap.trigger);
 }
-card.addEventListener('click',()=>{if(performance.now()>=ignoreTap)restoreCard()});
-card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();restoreCard();bell.focus()}});
+function detailsAction(e){
+ const entry=e.currentTarget===card?selected:e.target.closest('.entry');
+ if(!entry)return;
+ if(e.type==='keydown'){
+   if(e.key!=='Enter'&&e.key!==' ')return;
+   e.preventDefault();
+ }else if(mode==='gesture'&&(e.pointerType==='touch'||(e.detail>0&&performance.now()<ignoreTap)))return;
+ showDetails(entry,e.currentTarget===card?card:entry);
+}
+for(const t of [notice,card]){
+ t.addEventListener('click',detailsAction);t.addEventListener('keydown',detailsAction);
+}
 for(const grip of grips){
  grip.addEventListener('pointerdown',e=>{
    if(mode!=='gesture'||e.pointerType!=='touch'||points.size||panelPoints.size>=2||[...panelPoints.values()].some(point=>point.handle===grip))return;
